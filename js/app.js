@@ -1,0 +1,393 @@
+import { calcular, controlar, vacio, SEMANAS } from './motor.js';
+import { abrir, guardar, olvidar, validar, importarPlanilla, descargar, csv } from './datos.js';
+import { contar, limpiarRepo } from './github.js';
+import { mensaje, pedidoIndividual, pedidoGrupal } from './textos.js';
+
+const $ = s => document.querySelector(s), vista = $('#vista');
+let d = abrir(), ver = d?.param.act, token = '', instalar = null, memoria = false;
+
+/* ---------- Utilidades ---------- */
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (v, k = 2) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('es-AR', { minimumFractionDigits: k, maximumFractionDigits: k }));
+const pct = v => (v === null || v === undefined ? '—' : Math.round(v * 100) + ' %');
+const luz = (e, c = '', t = '') => `<span class="luz ${e} ${c}" role="img" aria-label="${esc(t + e)}" title="${esc(t + e)}">${e === 'Pendiente' ? '?' : e[0]}</span>`;
+const url = v => { try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
+const ruta = (...p) => '#/' + p.map(encodeURIComponent).join('/');
+const leerNum = v => { const t = String(v).trim().replace(',', '.'); return t === '' || !Number.isFinite(+t) ? null : +t; };
+const limita = (v, a, b) => (v === null ? null : Math.min(b, Math.max(a, v)));
+const fecha = w => { if (!d.param.lunes) return ''; const f = new Date(d.param.lunes + 'T00:00:00'); f.setDate(f.getDate() + (w - 1) * 7); return f; };
+const dia = f => (f ? f.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : '');
+const orden = { Rojo: 0, Amarillo: 1, Pendiente: 2, Verde: 3 };
+
+function avisar(texto, boton, accion) {
+  const c = document.createElement('div');
+  c.textContent = texto;
+  if (boton) { const b = document.createElement('button'); b.textContent = boton; b.onclick = () => { c.remove(); accion(); }; c.append(b); }
+  $('#avisos').replaceChildren(c);
+  if (accion !== recargar) setTimeout(() => c.remove(), boton ? 9000 : 4500);
+}
+const recargar = () => location.reload();
+function salvar() {
+  if (guardar(d)) return;
+  if (!memoria) { memoria = true; avisar('Este navegador no permite guardar. Descargá un respaldo antes de cerrar.'); }
+}
+async function copiar(t) {
+  try { await navigator.clipboard.writeText(t); avisar('Copiado.'); } catch { avisar('No se pudo copiar. Seleccioná el texto a mano.'); }
+}
+const hoy = () => new Date().toLocaleDateString('sv-SE');
+function reemplazar(nuevo, texto) {
+  const antes = d;
+  d = nuevo; ver = d.param.act; salvar(); location.hash = '#/semana'; pintar();
+  avisar(texto, antes ? 'Deshacer' : '', () => { d = antes; ver = d.param.act; salvar(); pintar(); });
+}
+
+/* ---------- Pantallas ---------- */
+const bienvenida = () => `<h1>Seguí a cada equipo y a cada estudiante</h1>
+<p style="margin-top:12px">Un semáforo semanal muestra a quién conviene acercarse. Al cierre, la aplicación sugiere una nota grupal y una individual, con la cuenta a la vista. La nota la decidís vos.</p>
+<div class="inicio">
+<button data-a="ejemplo"><b>Ver un ejemplo</b><small>Seis equipos ficticios para probar todo.</small></button>
+<button data-a="nuevo"><b>Empezar mi curso</b><small>Cargás equipos y estudiantes con códigos.</small></button>
+<button data-a="elegir-xlsx"><b>Traer mi planilla</b><small>El archivo .xlsx de «Semáforos de proyectos».</small></button>
+<button data-a="elegir-json"><b>Abrir un respaldo</b><small>Un archivo guardado desde esta aplicación.</small></button></div>
+<section><h2>Dónde quedan los datos</h2><p>En este dispositivo. No hay servidor ni cuentas, y nadie más puede verlos. Usá códigos en lugar de nombres y guardá respaldos.</p></section>`;
+
+const franja = () => (d.ejemplo ? `<div class="franja"><p><b>Estás viendo datos ficticios.</b> Podés cambiar lo que quieras.</p><button data-a="nuevo">Empezar mi curso</button><button data-a="elegir-xlsx">Traer mi planilla</button></div>` : '');
+
+const pasos = () => `<div class="pasos"><button data-a="sem" data-v="-1" aria-label="Semana anterior" ${ver <= d.param.ini ? 'disabled' : ''}>‹</button><button data-a="sem" data-v="1" aria-label="Semana siguiente" ${ver >= d.param.ini + SEMANAS - 1 ? 'disabled' : ''}>›</button></div>`;
+
+function pSemana() {
+  if (!d.proyectos.length) return `${franja()}<h1>Tu curso está vacío</h1><p style="margin-top:12px">Empezá por los equipos y sus integrantes. Todo lo demás se une por esos códigos.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a>`;
+  const r = calcular(d, ver), eq = Object.values(r.equipos), mirar = Object.values(r.estudiantes).filter(x => x.estado !== 'Verde').sort((a, b) => orden[a.estado] - orden[b.estado] || a.equipo.localeCompare(b.equipo));
+  const f = fecha(ver), act = d.param.act;
+  return `${franja()}<div class="cab"><div><h1>Semana ${ver}</h1><p class="suave" style="margin:4px 0 0">${f ? 'Desde el lunes ' + dia(f) + '. ' : ''}${ver === act ? 'Es la semana actual del curso.' : `La semana actual es la ${act}.`}</p></div>${pasos()}
+${ver !== act ? `<button data-a="fijar">Marcarla como actual</button>` : `<a class="boton" href="#/cargar/semana">Cargar la semana</a>`}</div>
+<section><h2>${mirar.length ? `${mirar.length} ${mirar.length === 1 ? 'persona' : 'personas'} para mirar` : 'Nadie necesita atención especial'}</h2><p class="suave">${mirar.length ? 'El color es un motivo para conversar, no una sanción.' : 'Todo el curso está al día según los datos cargados.'}</p>
+${mirar.length ? `<ul class="lista">${mirar.map(x => `<li><a href="${ruta('estudiante', x.est)}">${luz(x.estado)}<span><b>${esc(x.est)}</b> <span class="suave">${esc(x.equipo)}</span><br>${esc(x.motivo)}</span><span class="der suave">${x.commits} commits, ${x.pr} PR</span></a></li>`).join('')}</ul>` : ''}</section>
+<section><h2>Equipos</h2><ul class="lista">${eq.map(e => `<li><a href="${ruta('equipo', e.equipo)}">${luz(e.estado)}<span><b>${esc(e.equipo)}</b> <span class="suave">${esc(e.proyecto)}</span><br><span class="luces">${e.integrantes.map(x => luz(x.estado, 'c', x.est + ': ')).join('')}</span></span><span class="der suave">${e.informes} de ${e.integrantes.length} informes${e.bloqueos ? `<br>${e.bloqueos} con bloqueo` : ''}</span></a></li>`).join('')}</ul></section>`;
+}
+
+const historia = (m, titulo) => {
+  const ws = m[0]?.filas.map(f => f.semana) || [];
+  return `<div class="desliza"><table><thead><tr><th scope="col">${titulo}</th>${ws.map(w => `<th scope="col" class="cen">S${w}</th>`).join('')}<th scope="col">Commits</th><th scope="col">PR</th><th scope="col">Cumplimiento</th></tr></thead><tbody>${m.map(x => `<tr><td><a href="${ruta('estudiante', x.est)}">${esc(x.est)}</a></td>${x.filas.map(f => `<td class="cen">${luz(f.estado, 'c', `Semana ${f.semana}: `)}</td>`).join('')}<td>${x.commits}</td><td>${x.pr}</td><td>${pct(x.cumplimiento)}</td></tr>`).join('')}</tbody></table></div>`;
+};
+
+function fichaEquipo(e) {
+  const max = Math.max(0, ...e.integrantes.map(x => x.commits));
+  return [`Equipo: ${e.equipo}. Proyecto: ${e.proyecto}. Semana ${ver}. Estado: ${e.estado}.`, `Informes: ${e.informes} de ${e.integrantes.length}. Bloqueos: ${e.bloqueos}. Mayor concentración de commits: ${e.commits ? Math.round(max / e.commits * 100) + ' % en una cuenta' : 'sin commits'}.`,
+    ...e.integrantes.map(x => `- ${x.est}: ${x.estado}, ${x.motivo.toLowerCase()}; ${x.commits} commits, ${x.pr} PR aprobados, cumplimiento ${pct(x.cumplimiento)}.`)].join('\n');
+}
+
+function pEquipo(id) {
+  const r = calcular(d, ver), e = r.equipos[id];
+  if (!e) return noEsta('ese equipo');
+  const links = [['Repositorio', e.repo ? 'https://github.com/' + limpiarRepo(e.repo) : ''], ['Tablero', e.tablero], ['Diseño', e.diseno], ['Aplicación', e.produccion]].filter(x => url(x[1]));
+  return `<a class="volver" href="#/semana">‹ Semana ${ver}</a><div class="cab">${luz(e.estado, 'g')}<div><h1>${esc(id)}</h1><p class="suave" style="margin:4px 0 0">${esc(e.proyecto)}${e.comision ? ' · ' + esc(e.comision) : ''} · Lidera ${esc(e.lider || 'nadie todavía')}</p></div>${pasos()}</div>
+${links.length ? `<p class="fila" style="margin-top:16px">${links.map(([t, u]) => `<a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${t}</a>`).join('')}</p>` : ''}
+<section><h2>Integrantes</h2>${e.integrantes.length ? historia(e.integrantes, 'Código') : '<p>Todavía no hay integrantes. <a href="#/cargar/equipos">Agregalos</a>.</p>'}
+<p class="fila" style="margin-top:16px"><button data-a="ia-equipo" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button><a class="boton" href="${ruta('cargar', 'pares', id)}">Cargar evaluación 360</a></p></section>
+<section><h2>Nota grupal</h2><p class="suave">La colaboración sale de los aportes hasta la semana ${ver}. Las otras cuatro partes las ponés vos.</p>
+<form class="campos" data-f="notas" data-v="${esc(id)}">${[['tecnica', 'Técnica', 4], ['gestion', 'Gestión', 2], ['reflexion', 'Reflexión', 0.5], ['defensa', 'Defensa', 1]].map(([k, t, m]) => `<label>${t} <small>de 0 a ${nf(m, m % 1 ? 1 : 0)}</small><input inputmode="decimal" name="${k}" data-m="${m}" value="${e[k] === null ? '' : String(e[k]).replace('.', ',')}"></label>`).join('')}</form>
+<dl class="datos"><div><dt>Colaboración, de 0 a 2,5</dt><dd id="ng-c">${nf(e.colaboracion)}</dd></div><div><dt>Nota grupal sugerida</dt><dd id="ng">${nf(e.nota)}</dd></div></dl>
+<p class="suave" id="ng-t" style="margin-top:8px">${faltaGrupal(e)}</p></section>`;
+}
+const faltaGrupal = e => (e.nota !== null ? '' : e.pendientes ? 'Hay integrantes con datos pendientes. Mientras falten, no se sugiere una nota.' : 'Falta completar alguna de las partes.');
+
+function fichaPersona(x) {
+  const inf = d.semanal.filter(i => i.est === x.est && i.semana <= ver).sort((a, b) => a.semana - b.semana).slice(-3);
+  return [`Código: ${x.est}. Equipo: ${x.equipo}. Semana ${ver}. Estado: ${x.estado}. Motivo: ${x.motivo}.`, `Historia: ${x.filas.map(f => `S${f.semana} ${f.estado}`).join(', ')}.`,
+    `Aportes: ${x.commits} commits y ${x.pr} PR aprobados. Cumplimiento: ${pct(x.cumplimiento)}. Informes: ${x.filas.filter(f => f.informe).length} de ${x.filas.length}. Liderazgo, promedio: ${nf(x.lider, 1)}.`,
+    ...inf.map(i => `Informe de la semana ${i.semana}: ${i.hice || 'sin detalle'}.${i.bloqueo ? ` Bloqueo: ${i.detalle || 'sin detalle'}.` : ''}${i.proximo ? ` Próximo paso: ${i.proximo}.` : ''}`)].join('\n');
+}
+
+function pPersona(id) {
+  const x = calcular(d, ver).estudiantes[id];
+  if (!x) return noEsta('ese estudiante');
+  const p = d.param, inf = d.semanal.filter(i => i.est === id && i.semana <= ver).sort((a, b) => b.semana - a.semana), dec = d.decisiones[id];
+  const filas = [['Evaluación de pares', p.pP, x.pares, x.evaluaciones + ' evaluaciones'], ['Contribución', p.pG, x.contribucion, `${x.commits} commits, ${x.pr} PR`], ['Reparto del esfuerzo', p.pE, x.esfuerzo, x.esfuerzoPct === null ? '' : `le asignan ${nf(x.esfuerzoPct, 0)} de 100`], ['Liderazgo', p.pL, x.lider, x.lider === null ? 'su peso se reparte' : '']];
+  return `<a class="volver" href="${ruta('equipo', x.equipo)}">‹ ${esc(x.equipo)}</a><div class="cab">${luz(x.estado, 'g')}<div><h1>${esc(id)}</h1><p style="margin:4px 0 0">${esc(x.motivo)}</p></div>${pasos()}</div>
+<section><h2>Semana a semana</h2>${historia([x], 'Código')}
+<dl class="datos"><div><dt>Informes</dt><dd>${x.filas.filter(f => f.informe).length} de ${x.filas.length}</dd></div><div><dt>Liderazgo, de 1 a 5</dt><dd>${nf(x.lider, 1)}</dd></div><div><dt>Rol</dt><dd style="font-size:1.0625rem">${esc(x.rol || '—')}</dd></div></dl></section>
+<section><h2>Últimos informes</h2>${inf.slice(0, 3).map(i => `<blockquote><b>Semana ${i.semana}</b><br>${esc(i.hice || 'Entregado, sin detalle.')}${i.bloqueo ? `<br><b>Bloqueo:</b> ${esc(i.detalle || 'sin detalle')}` : ''}${i.proximo ? `<br>Próximo paso: ${esc(i.proximo)}` : ''}${url(i.enlace) ? `<br><a href="${esc(url(i.enlace))}" target="_blank" rel="noopener noreferrer">Ver evidencia</a>` : ''}</blockquote>`).join('') || '<p class="suave">Todavía no hay informes.</p>'}</section>
+<section><h2>Acercarse</h2><p class="suave">Leé el mensaje y cambialo antes de enviarlo.</p><textarea id="msj" aria-label="Mensaje">${esc(mensaje(x.motivo))}</textarea>
+<p class="fila" style="margin-top:10px"><button data-a="correo">Abrir en el correo</button><button data-a="copiar-msj">Copiar mensaje</button><button data-a="ia-persona" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button></p></section>
+<section><h2>Nota individual</h2><p class="suave">Con los datos hasta la semana ${ver}.${x.revisar ? ` <b>${esc(x.revisar)}.</b>` : ''}</p>
+<div class="cuenta"><div class="desliza" style="margin:0"><table><thead><tr><th scope="col">Componente</th><th scope="col">Peso</th><th scope="col">Valor, de 1 a 5</th><th scope="col" class="izq">Detalle</th></tr></thead><tbody>${filas.map(f => `<tr><td>${f[0]}</td><td>${pct(f[1])}</td><td>${nf(f[2])}</td><td class="izq">${esc(f[3])}</td></tr>`).join('')}</tbody></table></div>
+<p style="margin:14px 0 0">${x.sugerida === null ? 'No hay nota sugerida: falta algún dato.' : `Puntaje ${nf(x.puntaje)} → factor ${nf(x.factor)}. Nota grupal ${nf(x.notaGrupal)} × ${nf(x.factor)} = <b style="font-size:1.375rem">${nf(x.sugerida)}</b> sugerida.`}</p></div>
+<form class="campos" data-f="decision" data-v="${esc(id)}" style="margin-top:16px"><label>Tu nota <small>de 0 a 10</small><input inputmode="decimal" name="nota" value="${dec ? String(dec.nota).replace('.', ',') : ''}"></label><label style="grid-column:span 2">Fundamento <small>obligatorio si cambia la sugerida</small><input name="fundamento" value="${esc(dec?.fundamento || '')}"></label><button class="fuerte">Registrar decisión</button></form>
+${dec ? `<p class="suave" style="margin-top:8px">Registrada el ${esc(dec.fecha.split('-').reverse().join('/'))}, con datos hasta la semana ${dec.corte}. <button data-a="quitar-dec" data-v="${esc(id)}">Quitar</button></p>` : ''}</section>`;
+}
+
+function pCierre() {
+  const r = calcular(d, ver), eq = Object.values(r.equipos), m = Object.values(r.estudiantes);
+  const listas = m.filter(x => d.decisiones[x.est]).length;
+  return `${franja()}<div class="cab"><div><h1>Cierre</h1><p class="suave" style="margin:4px 0 0">Con datos hasta la semana ${ver}. ${listas} de ${m.length} notas decididas.</p></div>${pasos()}<button data-a="csv" ${m.length ? '' : 'disabled'}>Descargar notas</button></div>
+${eq.map(e => `<section><h2>${luz(e.colorNota, 'c')} <a href="${ruta('equipo', e.equipo)}">${esc(e.equipo)}</a></h2><p class="suave">Nota grupal sugerida: <b>${nf(e.nota)}</b>. ${faltaGrupal(e)}</p>${e.integrantes.length ? `<div class="desliza"><table><thead><tr><th scope="col">Código</th><th scope="col">Contribución</th><th scope="col">Pares</th><th scope="col">Esfuerzo</th><th scope="col">Liderazgo</th><th scope="col">Factor</th><th scope="col">Sugerida</th><th scope="col">Decidida</th><th scope="col" class="izq">Para revisar</th></tr></thead><tbody>${e.integrantes.map(x => `<tr><td>${luz(x.colorNota, 'c')} <a href="${ruta('estudiante', x.est)}">${esc(x.est)}</a></td><td>${nf(x.contribucion, 1)}</td><td>${nf(x.pares, 1)}</td><td>${nf(x.esfuerzo, 1)}</td><td>${nf(x.lider, 1)}</td><td>${nf(x.factor)}</td><td>${nf(x.sugerida)}</td><td><b>${nf(d.decisiones[x.est]?.nota)}</b></td><td class="izq">${esc(x.revisar)}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`).join('') || '<p style="margin-top:20px">Todavía no hay equipos.</p>'}`;
+}
+
+/* ---------- Carga ---------- */
+const partes = a => `<h1>Cargar datos</h1><div class="partes" role="navigation" aria-label="Tipo de datos">${[['equipos', 'Equipos'], ['semana', 'Semana'], ['github', 'GitHub'], ['pares', 'Evaluación 360'], ['archivos', 'Archivos']].map(([k, t]) => `<a href="#/cargar/${k}" ${k === a ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>`;
+const elegir = (id, sel, nombre = 'Equipo') => `<label style="max-width:320px">${nombre}<select id="${id}">${d.proyectos.map(e => `<option ${e.equipo === sel ? 'selected' : ''}>${esc(e.equipo)}</option>`).join('')}</select></label>`;
+let eqSel = '', evSel = '';
+
+function cEquipos() {
+  const a = controlar(d);
+  return `<section><h2>Agregar un equipo</h2><form data-f="equipo" class="campos"><label>Nombre del equipo<input name="equipo" required maxlength="40"></label><label>Proyecto<input name="proyecto" maxlength="80"></label><label>Repositorio <small>usuario/repositorio</small><input name="repo" autocapitalize="off"></label><label style="grid-column:1/-1">Integrantes <small>Uno por línea: código, usuario de GitHub. El primero queda como líder.</small><textarea name="gente" placeholder="E1, usuario1&#10;E2, usuario2" autocapitalize="off"></textarea></label><button class="fuerte">Agregar equipo</button></form></section>
+${a.length && d.proyectos.length ? `<section><h2>Para corregir</h2><ul class="simple">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
+<section><h2>Equipos cargados</h2>${d.proyectos.map((e, i) => { const m = d.estudiantes.filter(s => s.equipo === e.equipo); return `<details><summary>${esc(e.equipo)} <span class="suave">${m.length} integrantes</span></summary><div><form class="campos" data-f="editar" data-v="${i}">${[['proyecto', 'Proyecto'], ['comision', 'Comisión'], ['repo', 'Repositorio'], ['tablero', 'Enlace al tablero'], ['diseno', 'Enlace al diseño'], ['produccion', 'Enlace a la aplicación']].map(([k, t]) => `<label>${t}<input name="${k}" value="${esc(e[k])}"></label>`).join('')}<label>Líder<select name="lider"><option value=""></option>${m.map(s => `<option ${s.est === e.lider ? 'selected' : ''}>${esc(s.est)}</option>`).join('')}</select></label></form>
+<div class="desliza"><table><thead><tr><th scope="col">Código</th><th scope="col" class="izq">Usuario de GitHub</th><th></th></tr></thead><tbody>${m.map(s => `<tr><td>${esc(s.est)}</td><td class="izq"><input class="largo" data-c="usuario" data-v="${esc(s.est)}" value="${esc(s.usuario)}" aria-label="Usuario de ${esc(s.est)}" autocapitalize="off"></td><td><button class="peligro" data-a="borrar-est" data-v="${esc(s.est)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>
+<form class="fila" data-f="sumar" data-v="${esc(e.equipo)}" style="margin:12px 0"><input name="linea" placeholder="Código, usuario de GitHub" aria-label="Nuevo integrante" style="flex:1 1 220px;width:auto" autocapitalize="off" required><button>Sumar integrante</button><button type="button" class="peligro" data-a="borrar-eq" data-v="${esc(e.equipo)}">Borrar equipo</button></form></div></details>`; }).join('') || '<p class="suave">Todavía no hay equipos.</p>'}</section>`;
+}
+
+function cSemana() {
+  if (!d.proyectos.length) return sinEquipos();
+  if (!d.proyectos.some(e => e.equipo === eqSel)) eqSel = d.proyectos[0].equipo;
+  const e = d.proyectos.find(x => x.equipo === eqSel), m = d.estudiantes.filter(s => s.equipo === eqSel);
+  return `<section><div class="cab"><div><h2>Semana ${ver}</h2><p class="suave" style="margin:0">Los cambios se guardan solos.</p></div>${pasos()}${elegir('eq-sem', eqSel)}</div>
+<div class="desliza"><table><thead><tr><th scope="col">Código</th><th scope="col" class="cen">Pude revisar</th><th scope="col">Commits válidos</th><th scope="col">PR aprobados</th><th scope="col" class="cen">Envió informe</th><th scope="col" class="izq">Bloqueo</th><th scope="col">Liderazgo, 1 a 5</th></tr></thead><tbody>${m.map(s => {
+    const g = d.github.find(x => x.semana === ver && x.est === s.est), i = d.semanal.find(x => x.semana === ver && x.est === s.est);
+    const l = d.liderazgo.filter(x => x.semana === ver && x.evaluado === s.est && (s.est === e.lider ? x.evaluador !== s.est : x.evaluador === e.lider)), jefe = s.est === e.lider, varios = jefe && l.some(x => x.evaluador !== 'Equipo');
+    const a = (k, t) => `data-c="${k}" data-v="${esc(s.est)}" aria-label="${t} de ${esc(s.est)}"`;
+    return `<tr><td>${esc(s.est)}${jefe ? ' <span class="suave">líder</span>' : ''}</td><td class="cen"><input type="checkbox" ${a('acceso', 'Pude revisar los aportes')} ${g?.acceso ? 'checked' : ''}></td><td><input type="number" min="0" max="999" ${a('commits', 'Commits')} value="${g?.acceso ? g.commits : ''}"></td><td><input type="number" min="0" max="999" ${a('pr', 'PR aprobados')} value="${g?.acceso ? g.pr : ''}"></td><td class="cen"><input type="checkbox" ${a('informe', 'Informe')} ${i ? 'checked' : ''}></td><td class="izq"><input class="largo" ${a('bloqueo', 'Bloqueo')} value="${i?.bloqueo ? esc(i.detalle || 'Sí') : ''}" placeholder="Vacío si no hay"></td><td>${varios ? nf(l.reduce((x, y) => x + y.puntaje, 0) / l.length, 1) : `<input type="number" min="1" max="5" ${a('puntaje', 'Liderazgo')} value="${l[0]?.puntaje ?? ''}">`}</td></tr>`; }).join('')}</tbody></table></div>
+<p class="suave" style="margin-top:12px">Los commits válidos no incluyen fusiones ni bots. Un PR cuenta si lo aprobó otra persona. En «Liderazgo», quien lidera puntúa a su equipo, y el equipo a quien lidera.</p></section>`;
+}
+
+const cGithub = () => (!d.proyectos.length ? sinEquipos() : `<section><div class="cab"><div><h2>Traer los aportes de la semana ${ver}</h2><p class="suave" style="margin:0">${d.param.lunes ? `Del lunes ${dia(fecha(ver))} al domingo ${dia(new Date(+fecha(ver + 1) - 6e7))}.` : 'Falta indicar el lunes de la semana 1 en <a href="#/ajustes">Ajustes</a>.'}</p></div>${pasos()}</div>
+<p style="margin-top:14px">Cuenta commits sin fusiones ni bots, y PR integrados que aprobó otra persona. Reemplaza lo cargado para esta semana en los repositorios que pueda leer.</p>
+<details><summary>Repositorios privados o muchos equipos</summary><div><label>Clave de GitHub de solo lectura<input type="password" id="token" autocomplete="off" value="${esc(token)}"></label><p class="suave" style="margin-top:6px">Se usa solo mientras la aplicación está abierta. No se guarda ni entra en los respaldos. Creala con permiso de lectura y vencimiento corto.</p></div></details>
+<button class="fuerte" data-a="traer" ${d.param.lunes ? '' : 'disabled'}>Traer aportes</button><div id="res" role="status" style="margin-top:16px"></div></section>`);
+
+function cPares(id) {
+  if (!d.proyectos.length) return sinEquipos();
+  if (id) eqSel = id;
+  if (!d.proyectos.some(e => e.equipo === eqSel)) eqSel = d.proyectos[0].equipo;
+  const m = d.estudiantes.filter(s => s.equipo === eqSel);
+  if (!m.some(s => s.est === evSel)) evSel = m[0]?.est || '';
+  const v = x => d.eval360.find(y => y.evaluador === evSel && y.evaluado === x) || {};
+  return `<section><h2>Evaluación 360 del cierre</h2><p class="suave">Cada estudiante evalúa a sus compañeros de 1 a 5 y reparte 100 puntos de esfuerzo entre todo el equipo, incluida su propia parte.</p>
+<div class="campos">${elegir('eq-par', eqSel)}<label>Responde<select id="ev-par">${m.map(s => `<option ${s.est === evSel ? 'selected' : ''}>${esc(s.est)}</option>`).join('')}</select></label></div>
+${m.length ? `<form data-f="pares"><div class="desliza"><table><thead><tr><th scope="col">Evalúa a</th><th scope="col">Cumplió</th><th scope="col">Calidad</th><th scope="col">Comunicación</th><th scope="col">Ayuda</th><th scope="col">Esfuerzo</th><th scope="col" class="izq">Un hecho concreto</th></tr></thead><tbody>${m.map(s => { const y = v(s.est), yo = s.est === evSel; return `<tr data-p="${esc(s.est)}"><td>${esc(s.est)}${yo ? ' <span class="suave">su parte</span>' : ''}</td>${['cumplimiento', 'calidad', 'comunicacion', 'ayuda'].map(k => `<td>${yo ? '' : `<input type="number" min="1" max="5" name="${k}" aria-label="${k} de ${esc(s.est)}" value="${y[k] ?? ''}">`}</td>`).join('')}<td><input type="number" min="0" max="100" name="esfuerzo" aria-label="Esfuerzo de ${esc(s.est)}" value="${y.esfuerzo ?? ''}"></td><td class="izq">${yo ? '' : `<input class="largo" name="hecho" aria-label="Hecho sobre ${esc(s.est)}" value="${esc(y.hecho || '')}">`}</td></tr>`; }).join('')}</tbody></table></div><p class="fila" style="margin-top:14px"><button class="fuerte">Guardar respuesta</button><span id="suma" class="suave"></span></p></form>` : '<p>Este equipo no tiene integrantes.</p>'}
+<p class="suave">Si usás un formulario en línea, reuní las respuestas en la planilla y traela desde <a href="#/cargar/archivos">Archivos</a>.</p></section>`;
+}
+
+const cArchivos = () => `<section><h2>Traer la planilla</h2><p>Descargá la hoja «Semáforos de proyectos» como Microsoft Excel (.xlsx) y elegila acá. Reemplaza los datos del curso y conserva las notas que ya decidiste.</p><button class="fuerte" data-a="elegir-xlsx">Elegir planilla</button></section>
+<section><h2>Respaldo</h2><p>Guardá uno por semana. Sirve para pasar el curso a otro dispositivo.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button data-a="elegir-json">Abrir un respaldo</button></p></section>`;
+const sinEquipos = () => '<section><p>Primero cargá los equipos y sus integrantes.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a></section>';
+const noEsta = q => `<h1>No encontramos ${q}</h1><p style="margin-top:12px"><a href="#/semana">Volver a la semana</a></p>`;
+
+/* ---------- Ajustes ---------- */
+const CAMPOS = [['Calendario', [['ini', 'Primera semana con código', 1, 40], ['act', 'Semana actual', 1, 52], ['lunes', 'Lunes de la semana 1']]],
+  ['Metas por integrante y semana', [['mc', 'Commits válidos', 0.1, 50], ['mp', 'PR aprobados', 0.1, 20], ['wc', 'Peso de los commits, en %', 0, 1, 1], ['wp', 'Peso de los PR, en %', 0, 1, 1]]],
+  ['Semáforo semanal', [['uv', 'Verde desde, en %', 0, 1, 1], ['ur', 'Rojo por debajo de, en %', 0, 1, 1], ['lb', 'Puntaje de liderazgo que pide mirar', 1, 5]]],
+  ['Nota individual', [['pP', 'Peso de los pares, en %', 0, 1, 1], ['pG', 'Peso de la contribución, en %', 0, 1, 1], ['pE', 'Peso del esfuerzo, en %', 0, 1, 1], ['pL', 'Peso del liderazgo, en %', 0, 1, 1], ['me', 'Evaluaciones de pares mínimas', 1, 10], ['fe', 'Factor que pide entrevista', 0.4, 1.05], ['dr', 'Diferencia que pide revisar', 0, 4]]],
+  ['Color de las notas', [['nv', 'Verde desde', 0, 10], ['na', 'Amarillo desde', 0, 10]]]];
+const pAjustes = () => `<h1>Ajustes</h1><p style="margin-top:12px">Los valores iniciales son ejemplos. Acordalos con el curso y publicalos antes de empezar.</p><p id="aj-av">${avisosPesos()}</p>
+${CAMPOS.map(([t, c]) => `<section><h2>${t}</h2><div class="campos">${c.map(([k, n, , , q]) => `<label>${n}<input data-c="param" data-v="${k}" ${k === 'lunes' ? 'type="date"' : 'inputmode="decimal"'} value="${k === 'lunes' ? esc(d.param.lunes) : String(q ? Math.round(d.param[k] * 1000) / 10 : d.param[k]).replace('.', ',')}"></label>`).join('')}</div></section>`).join('')}
+<section><h2>Instalar</h2>${instalar ? '<button class="fuerte" data-a="instalar">Instalar en este dispositivo</button>' : `<p>${matchMedia('(display-mode: standalone)').matches ? 'Ya la estás usando instalada.' : 'En Android o en la computadora, usá «Instalar aplicación» en el menú del navegador. En iPhone, «Compartir» y después «Agregar a inicio».'}</p>`}</section>
+<section><h2>Cómo se calcula</h2><p>El semáforo compara los aportes acumulados con la meta. La nota individual es la grupal multiplicada por un factor de 0,40 a 1,05, que surge de pares, contribución, esfuerzo y liderazgo. Si falta un dato, el resultado queda pendiente.</p><p>Está pensada para cursos donde todas las personas programan. Los commits indican actividad, no calidad: por eso la decisión y su fundamento quedan a tu cargo.</p></section>
+<section><h2>Datos</h2><p>Están solo en este dispositivo. Si borrás los datos del navegador, se pierden.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button class="peligro" data-a="borrar-todo">Borrar todo</button></p></section>`;
+const avisosPesos = () => controlar(d).filter(x => /pesos/.test(x)).map(x => `<b>${esc(x)}</b>`).join(' ');
+
+/* ---------- Dibujo ---------- */
+function pintar(foco) {
+  const [, a = '', b = '', c = ''] = location.hash.split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
+  $('#nav').hidden = !d;
+  $('#nav').innerHTML = d ? [['semana', 'Semana'], ['cargar', 'Cargar'], ['cierre', 'Cierre'], ['ajustes', 'Ajustes']].map(([k, t]) => `<a href="#/${k}" ${k === a || (k === 'semana' && ['', 'equipo', 'estudiante'].includes(a)) ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
+  let h;
+  if (!d) h = bienvenida();
+  else if (a === 'equipo') h = pEquipo(b);
+  else if (a === 'estudiante') h = pPersona(b);
+  else if (a === 'cierre') h = pCierre();
+  else if (a === 'ajustes') h = pAjustes();
+  else if (a === 'cargar') h = partes(b || 'equipos') + ({ semana: cSemana, github: cGithub, pares: () => cPares(c), archivos: cArchivos }[b] || cEquipos)();
+  else h = pSemana();
+  vista.innerHTML = h;
+  const t = vista.querySelector('h1')?.textContent;
+  document.title = (t ? t + ' · ' : '') + 'Semáforos de proyectos';
+  sumar();
+  if (foco) vista.querySelector(foco)?.focus();
+}
+addEventListener('hashchange', () => { pintar(); scrollTo(0, 0); vista.focus({ preventScroll: true }); });
+
+/* ---------- Acciones ---------- */
+function archivo(tipo) {
+  const i = document.createElement('input');
+  i.type = 'file'; i.accept = tipo === 'json' ? '.json,application/json' : '.xlsx';
+  i.onchange = async () => {
+    const f = i.files[0];
+    if (!f) return;
+    if (f.size > 2e7) return avisar('El archivo es demasiado grande.');
+    try {
+      if (tipo === 'json') return reemplazar(validar(JSON.parse(await f.text())), 'Respaldo abierto.');
+      const n = await importarPlanilla(await f.arrayBuffer());
+      if (d && !d.ejemplo) n.decisiones = Object.fromEntries(Object.entries(d.decisiones).filter(([k]) => n.estudiantes.some(s => s.est === k)));
+      const a = controlar(n);
+      reemplazar(n, `Planilla cargada: ${n.proyectos.length} equipos y ${n.estudiantes.length} estudiantes.${a.length ? ' Hay datos para corregir en Cargar, Equipos.' : ''}`);
+    } catch (e) { avisar('No se pudo abrir. ' + (e instanceof SyntaxError ? 'El archivo no es un respaldo válido' : e.message) + '. No se cambió nada.'); }
+  };
+  i.click();
+}
+
+const acciones = {
+  async ejemplo() { try { const r = await fetch('datos/ejemplo.json'); if (!r.ok) throw 0; reemplazar(validar(await r.json()), 'Ejemplo listo.'); } catch { avisar('No se pudo cargar el ejemplo.'); } },
+  nuevo() { reemplazar(vacio(), 'Curso nuevo.'); location.hash = '#/cargar/equipos'; navigator.storage?.persist?.(); },
+  'elegir-xlsx': () => archivo('xlsx'), 'elegir-json': () => archivo('json'),
+  sem(v) { ver = limita(ver + Number(v), d.param.ini, d.param.ini + SEMANAS - 1); pintar(); (vista.querySelector(`[data-a=sem][data-v="${v}"]:not(:disabled)`) || vista.querySelector('[data-a=sem]:not(:disabled)'))?.focus(); },
+  fijar() { d.param.act = ver; salvar(); pintar(); avisar(`La semana actual es la ${ver}.`); },
+  'ia-equipo': v => copiar(pedidoGrupal(fichaEquipo(calcular(d, ver).equipos[v]))),
+  'ia-persona': v => copiar(pedidoIndividual(fichaPersona(calcular(d, ver).estudiantes[v]))),
+  'copiar-msj': () => copiar($('#msj').value),
+  correo() { location.href = 'mailto:?subject=' + encodeURIComponent('Tu proyecto') + '&body=' + encodeURIComponent($('#msj').value); },
+  'quitar-dec'(v) { const x = d.decisiones[v]; delete d.decisiones[v]; salvar(); pintar(); avisar('Decisión quitada.', 'Deshacer', () => { d.decisiones[v] = x; salvar(); pintar(); }); },
+  'borrar-est'(v) { quitar(`${v} salió del equipo.`, x => x.est !== v && x.evaluado !== v && x.evaluador !== v, () => { for (const e of d.proyectos) if (e.lider === v) e.lider = ''; delete d.decisiones[v]; }); },
+  'borrar-eq'(v) { const m = new Set(d.estudiantes.filter(s => s.equipo === v).map(s => s.est)); quitar(`Se borró el equipo ${v}.`, x => x.equipo !== v && !m.has(x.est) && !m.has(x.evaluado) && !m.has(x.evaluador), () => m.forEach(k => delete d.decisiones[k])); },
+  respaldo() { descargar(`semaforos-respaldo-${hoy()}.json`, JSON.stringify(d), 'application/json'); },
+  'borrar-todo'() { if (!confirm('¿Borrar todos los datos de este dispositivo? Conviene descargar antes un respaldo.')) return; const x = d; olvidar(); d = null; location.hash = ''; pintar(); avisar('Se borraron los datos.', 'Deshacer', () => { d = x; ver = d.param.act; salvar(); pintar(); }); },
+  async instalar() { instalar?.prompt(); await instalar?.userChoice; instalar = null; pintar(); },
+  csv() {
+    const r = calcular(d, ver), f = [['equipo', 'codigo', 'nota_grupal_sugerida', 'factor', 'nota_individual_sugerida', 'nota_decidida', 'fundamento', 'para_revisar', 'datos_hasta_semana', 'fecha_decision']];
+    for (const x of Object.values(r.estudiantes)) { const k = d.decisiones[x.est]; f.push([x.equipo, x.est, x.notaGrupal, x.factor, x.sugerida, k?.nota, k?.fundamento, x.revisar, ver, k?.fecha]); }
+    descargar(`notas-semana-${ver}.csv`, csv(f), 'text/csv');
+  },
+  traer,
+};
+function quitar(texto, pasa, extra) {
+  const antes = structuredClone(d);
+  for (const k of ['proyectos', 'estudiantes', 'semanal', 'github', 'liderazgo', 'eval360']) d[k] = d[k].filter(pasa);
+  extra(); salvar(); pintar(); avisar(texto, 'Deshacer', () => { d = antes; salvar(); pintar(); });
+}
+
+async function traer(_, boton) {
+  const w = ver, desde = fecha(w), hasta = fecha(w + 1), res = $('#res'), partes = [];
+  token = $('#token').value.trim(); boton.disabled = true;
+  const pone = t => { res.innerHTML = partes.join('') + t; };
+  for (const e of [...d.proyectos]) {
+    pone(`<p>Leyendo ${esc(e.equipo)}…</p>`);
+    try {
+      if (!e.repo) throw new Error('Falta el repositorio');
+      const c = await contar(limpiarRepo(e.repo), desde, hasta, token), m = d.estudiantes.filter(s => s.equipo === e.equipo), usados = new Set(m.map(s => s.usuario.toLowerCase()).filter(Boolean));
+      for (const s of m) {
+        const u = s.usuario.toLowerCase();
+        d.github = d.github.filter(x => !(x.semana === w && x.est === s.est));
+        d.github.push({ semana: w, est: s.est, commits: c.commits[u] || 0, pr: c.pr[u] || 0, acceso: !!u });
+      }
+      const otras = [...new Set([...Object.keys(c.commits), ...Object.keys(c.pr)])].filter(u => !usados.has(u));
+      partes.push(`<p><b>${esc(e.equipo)}:</b> ${Object.values(c.commits).reduce((a, b) => a + b, 0)} commits y ${Object.values(c.pr).reduce((a, b) => a + b, 0)} PR aprobados.${otras.length ? ` Cuentas sin vincular: ${esc(otras.join(', '))}.` : ''}</p>`);
+    } catch (x) {
+      partes.push(`<p><b>${esc(e.equipo)}:</b> no se cambió. ${esc(x.message)}.</p>`);
+      if (x.cortar) break;
+    }
+  }
+  salvar();
+  if (res.isConnected) { pone('<p>Listo. <a href="#/semana">Ver la semana</a></p>'); boton.disabled = false; } else avisar('Se terminaron de traer los aportes.');
+}
+
+vista.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) acciones[b.dataset.a]?.(b.dataset.v, b); });
+
+/* Carga semanal, usuarios y parámetros: se guardan al cambiar */
+vista.addEventListener('change', e => {
+  const t = e.target, c = t.dataset.c, v = t.dataset.v;
+  if (t.id === 'eq-sem' || t.id === 'eq-par') { eqSel = t.value; evSel = ''; if (t.id === 'eq-par' && location.hash !== '#/cargar/pares') { history.replaceState(null, '', '#/cargar/pares'); } return pintar('#' + t.id); }
+  if (t.id === 'ev-par') { evSel = t.value; return pintar('#ev-par'); }
+  if (t.closest('[data-f=editar]')) { d.proyectos[t.form.dataset.v][t.name] = t.value.trim(); return salvar(); }
+  if (t.closest('[data-f=notas]')) {
+    const k = limita(leerNum(t.value), 0, Number(t.dataset.m)); t.value = k === null ? '' : String(k).replace('.', ',');
+    d.proyectos.find(x => x.equipo === t.form.dataset.v)[t.name] = k; salvar();
+    const q = calcular(d, ver).equipos[t.form.dataset.v]; $('#ng').textContent = nf(q.nota); $('#ng-t').textContent = faltaGrupal(q); return;
+  }
+  if (!c) return;
+  if (c === 'usuario') d.estudiantes.find(s => s.est === v).usuario = t.value.trim().replace(/^@/, '');
+  if (c === 'param') {
+    const def = CAMPOS.flatMap(x => x[1]).find(x => x[0] === v);
+    if (v === 'lunes') {
+      if (t.value && new Date(t.value + 'T00:00:00').getDay() !== 1) { avisar('Elegí un lunes.'); t.value = d.param.lunes; return; }
+      d.param.lunes = t.value;
+    } else {
+      let k = leerNum(t.value);
+      if (k !== null) { k = limita(def[4] ? k / 100 : k, def[2], def[3]); if (['ini', 'act', 'me'].includes(v)) k = Math.round(k); d.param[v] = k; }
+      if (v === 'ini' || v === 'act') { d.param.act = limita(d.param.act, d.param.ini, d.param.ini + SEMANAS - 1); ver = d.param.act; for (const z of ['ini', 'act']) vista.querySelector(`[data-v=${z}]`).value = d.param[z]; }
+      else t.value = String(def[4] ? Math.round(d.param[v] * 1000) / 10 : d.param[v]).replace('.', ',');
+    }
+    $('#aj-av').innerHTML = avisosPesos();
+  }
+  if (['acceso', 'commits', 'pr'].includes(c)) {
+    let g = d.github.find(x => x.semana === ver && x.est === v);
+    if (!g) d.github.push(g = { semana: ver, est: v, commits: 0, pr: 0, acceso: false });
+    d.github = d.github.filter(x => x === g || x.semana !== ver || x.est !== v);
+    if (c === 'acceso') g.acceso = t.checked; else { g[c] = Math.round(limita(leerNum(t.value), 0, 999) ?? 0); g.acceso = true; }
+    const f = t.closest('tr'); f.querySelector('[data-c=acceso]').checked = g.acceso;
+    for (const k of ['commits', 'pr']) f.querySelector(`[data-c=${k}]`).value = g.acceso ? g[k] : '';
+  }
+  if (c === 'informe' || c === 'bloqueo') {
+    const i = d.semanal.find(x => x.semana === ver && x.est === v), f = t.closest('tr');
+    if (c === 'informe' && !t.checked) { d.semanal = d.semanal.filter(x => x !== i); f.querySelector('[data-c=bloqueo]').value = ''; if (i?.hice) avisar('Se quitó el informe.', 'Deshacer', () => { d.semanal.push(i); salvar(); pintar(); }); }
+    else {
+      const x = i || { semana: ver, est: v, hice: '', enlace: '', bloqueo: false, detalle: '', ia: '', proximo: '' };
+      if (!i) d.semanal.push(x);
+      if (c === 'bloqueo') { x.detalle = t.value.trim(); x.bloqueo = !!x.detalle; f.querySelector('[data-c=informe]').checked = true; }
+    }
+  }
+  if (c === 'puntaje') {
+    const eq = d.proyectos.find(x => x.equipo === eqSel), ev = v === eq.lider ? 'Equipo' : eq.lider, k = limita(leerNum(t.value), 1, 5);
+    if (!ev) { t.value = ''; return avisar('Primero elegí quién lidera el equipo.'); }
+    d.liderazgo = d.liderazgo.filter(x => !(x.semana === ver && x.evaluado === v && x.evaluador === ev));
+    if (k !== null) d.liderazgo.push({ semana: ver, evaluador: ev, evaluado: v, puntaje: k, hecho: '' });
+    t.value = k ?? '';
+  }
+  salvar();
+});
+
+function sumar() {
+  const s = $('#suma');
+  if (!s) return true;
+  const v = [...vista.querySelectorAll('[name=esfuerzo]')].map(x => x.value).filter(x => x !== ''), t = v.reduce((a, b) => a + Number(b), 0);
+  s.textContent = v.length ? `El esfuerzo suma ${t} de 100.` : '';
+  return t;
+}
+vista.addEventListener('input', e => { if (e.target.name === 'esfuerzo') sumar(); });
+
+const persona = (linea, equipo) => { const [est, usuario = ''] = linea.split(/[,;\t]/).map(x => x.trim()); return est ? { est, equipo, usuario: usuario.replace(/^@/, ''), rol: 'Desarrollo' } : null; };
+vista.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, t = f.dataset.f, v = f.dataset.v, x = Object.fromEntries(new FormData(f));
+  if (t === 'equipo') {
+    const equipo = x.equipo.trim(), g = x.gente.split('\n').map(l => persona(l, equipo)).filter(Boolean), cods = g.map(y => y.est);
+    if (!equipo) return;
+    if (d.proyectos.some(y => y.equipo.toLowerCase() === equipo.toLowerCase())) return avisar('Ya hay un equipo con ese nombre.');
+    const rep = cods.find((c, i) => cods.indexOf(c) !== i || d.estudiantes.some(s => s.est === c));
+    if (rep) return avisar(`El código ${rep} está repetido.`);
+    if (g[0]) g[0].rol = 'Líder';
+    d.proyectos.push({ equipo, comision: '', proyecto: x.proyecto.trim(), repo: limpiarRepo(x.repo), tablero: '', diseno: '', produccion: '', lider: cods[0] || '', tecnica: null, gestion: null, reflexion: null, defensa: null });
+    d.estudiantes.push(...g); d.ejemplo = false; salvar(); pintar('[name=equipo]'); avisar(`Se agregó ${equipo}.`);
+  }
+  if (t === 'sumar') {
+    const s = persona(x.linea, v);
+    if (!s) return;
+    if (d.estudiantes.some(y => y.est === s.est)) return avisar(`El código ${s.est} ya existe.`);
+    d.estudiantes.push(s); const p = d.proyectos.find(y => y.equipo === v); if (!p.lider) { p.lider = s.est; s.rol = 'Líder'; }
+    salvar(); pintar(); [...vista.querySelectorAll('[data-f=sumar]')].find(y => y.dataset.v === v).closest('details').open = true; avisar(`Se sumó ${s.est}.`);
+  }
+  if (t === 'pares') {
+    const total = sumar(), con = [...f.querySelectorAll('tr[data-p]')].map(r => { const o = { evaluador: evSel, evaluado: r.dataset.p, hecho: '' }; for (const i of r.querySelectorAll('input')) o[i.name] = i.name === 'hecho' ? i.value.trim() : leerNum(i.value); return o; });
+    if (con.some(o => o.evaluado !== evSel && ['cumplimiento', 'calidad', 'comunicacion', 'ayuda', 'esfuerzo'].some(k => o[k] === null))) return avisar('Falta completar algún puntaje.');
+    if (total !== 100) return avisar(`El esfuerzo suma ${total}. Tiene que sumar 100.`);
+    d.eval360 = d.eval360.filter(y => y.evaluador !== evSel).concat(con.map(o => ({ cumplimiento: null, calidad: null, comunicacion: null, ayuda: null, ...o })));
+    salvar(); avisar(`Respuesta de ${evSel} guardada.`);
+  }
+  if (t === 'decision') {
+    const k = calcular(d, ver).estudiantes[v], nota = leerNum(x.nota), fu = x.fundamento.trim();
+    if (nota === null || nota < 0 || nota > 10) return avisar('Escribí una nota de 0 a 10.');
+    if (!fu && (k.sugerida === null || Math.abs(nota - k.sugerida) >= 0.005 && Math.abs(nota - Math.round(k.sugerida * 100) / 100) >= 0.005)) return avisar('La nota es distinta de la sugerida. Escribí el fundamento.');
+    d.decisiones[v] = { nota, fundamento: fu, sugerida: k.sugerida, corte: ver, fecha: hoy() }; salvar(); pintar(); avisar(`Decisión registrada para ${v}.`);
+  }
+});
+
+/* ---------- Instalación y versiones ---------- */
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; if (location.hash === '#/ajustes') pintar(); });
+if ('serviceWorker' in navigator && /^(https:|http:\/\/localhost|http:\/\/127)/.test(location.href)) {
+  navigator.serviceWorker.register('sw.js').then(r => {
+    const espera = w => avisar('Hay una versión nueva.', 'Actualizar', () => { navigator.serviceWorker.addEventListener('controllerchange', recargar, { once: true }); w.postMessage('activar'); });
+    if (r.waiting && navigator.serviceWorker.controller) espera(r.waiting);
+    r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) espera(w); }); });
+  }).catch(() => {});
+}
+pintar();
