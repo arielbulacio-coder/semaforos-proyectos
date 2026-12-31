@@ -9,7 +9,7 @@ Funciona en el celular y en la computadora, se puede instalar y sirve sin conexi
 - **Semana:** semáforo por equipo y por estudiante, con el motivo.
 - **Equipo:** historia de cada integrante y nota grupal.
 - **Scrum:** roles, sprints, entregas y reparto de los aportes de cada equipo, con la lista de lo que falta.
-- **Informes, en la edición de Google:** un correo semanal para cada estudiante y un resumen para el docente.
+- **Informes:** general, por equipo o por estudiante, con filtros por comisión, equipo y estudiante. Se imprimen o se guardan en PDF. En la edición de Google también se envían por correo, a mano o solos.
 - **Estudiante:** informes, mensaje sugerido y nota individual paso a paso. Registra la decisión y su fundamento.
 - **Cierre:** todas las notas en una tabla, con descarga en CSV.
 - **GitHub:** cuenta commits sin fusiones ni bots, y PR integrados que aprobó otra persona.
@@ -85,7 +85,13 @@ El tope es de 1,50 para el equipo y 1,50 para cada estudiante. El descuento del 
 
 **Scrum.** Es obligatorio: Scrum Master y Product Owner distintos, Product Backlog, sprints de dos semanas con objetivo, incremento aceptado por el Product Owner y una mejora por retrospectiva. El porcentaje de cumplimiento no cambia ninguna nota por su cuenta.
 
-**Informes automáticos.** Cada lunes se leen los formularios y los repositorios, se controlan los enlaces y se redactan los informes. **Empiezan en modo de prueba:** solo el docente los ve, hasta que los active en el panel. Una cuenta personal de Google envía unos 100 correos por día; los que no entran salen al día siguiente. El curso tiene que saber que recibirá informes automáticos y qué datos usan.
+**Evaluación 360.** Se crea al final, desde Cargar › Planilla, cuando los equipos ya no cambian. El panel muestra cuántas personas respondieron y permite mandarles el enlace a las que faltan.
+
+**Planilla unificada.** La pestaña `Unificada` se arma sola con la lista del curso y con lo que cargan los líderes. No se edita a mano: se vuelve a escribir en cada actualización.
+
+**Informes a pedido.** En Informes se filtra por comisión, equipo o estudiante. El informe filtrado se puede enviar a los propios estudiantes, a otra lista de correos o al correo del docente. Hay dos versiones: la completa, con semáforos y notas, y la de estudiantes, sin ellos. El servidor no envía la completa a un correo que figure en el curso como de un estudiante. Lo que no entra en el cupo diario queda en espera y sale después.
+
+**Informes automáticos.** Cada lunes se leen los formularios y los repositorios, se controlan los enlaces y se redactan los informes. **Empiezan en modo de prueba:** solo el docente los ve, hasta que los active en el panel. Una cuenta personal de Google envía unos 100 correos por día; los que no entran salen al día siguiente. El curso tiene que saber que recibirá informes automáticos y qué datos usan. En la misma pantalla se elige si sale el informe individual, el grupal o ambos, cada una o dos semanas, y qué docentes reciben el general.
 
 **Claude, optativo.** Con una clave de la API, Claude redacta el comentario de cada equipo y de cada persona. Recibe códigos, aportes y los textos del avance semanal, de los que se quitan nombres, DNI, correos y usuarios del curso. Un control descarta los textos que mencionan notas, a otra persona o un número que no está en los datos. Los controles reducen errores, no los eliminan. Sin clave, o si Claude no responde, el informe sale solo con los datos. El uso de la API se paga aparte: poné un límite de gasto.
 
@@ -134,7 +140,8 @@ Las metas, los umbrales y los pesos se cambian en **Ajustes**. Son valores de ej
 | Archivo | Contenido |
 |---|---|
 | `js/motor.js` | Reglas de cálculo |
-| `js/scrum.js` | Scrum, entregas, reparto y armado de informes |
+| `js/scrum.js` | Scrum, entregas, reparto e informe semanal |
+| `js/informe.js` | Informes detallados por estudiante, equipo y comisión |
 | `js/app.js` | Pantallas y acciones |
 | `js/tablas.js` | Pestañas, validación y conversión de datos |
 | `js/demo.js` | Cursos inventados de la demo |
