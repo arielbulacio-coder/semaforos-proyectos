@@ -652,7 +652,7 @@ const propiedades_ = () => PropertiesService.getScriptProperties();
 /* ---------- Panel ---------- */
 
 function abrirPanel() {
-  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutputFromFile('Panel').setWidth(1240).setHeight(760), 'Semáforos de proyectos');
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutputFromFile('Panel').setWidth(1240).setHeight(760), conMateria_('Semáforos de proyectos'));
 }
 /** Permite abrir el panel en el celular. Implementar como aplicación web: "Ejecutar como: yo" y "Acceso: solo yo". */
 function doGet() {
@@ -668,7 +668,7 @@ function exigirDocente_() { if (!esDocente_()) throw new Error('Solo el docente 
 function panelLeer() {
   exigirDocente_();
   preparar_();
-  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_() };
+  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), materia: materia_(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_() };
 }
 function panelGuardar(cambios) {
   exigirDocente_();
@@ -685,8 +685,25 @@ function panelGithub(semana) { exigirDocente_(); return iniciarGithub_(Number(se
 
 /* ---------- Pestañas ---------- */
 
+const MATERIA = 'Materia';
+function materia_() {
+  const f = hoja_('Parametros').getDataRange().getValues().find(x => x[0] === MATERIA);
+  return f ? String(f[1]).trim() : '';
+}
+const conMateria_ = t => { const m = materia_(); return m ? t + ' · ' + m : t; };
+/** Cada materia usa su propia planilla: tiene su calendario, sus equipos, sus formularios y sus entregas. */
+function ponerMateria_(nombre) {
+  aplicar_({ Parametros: { poner: [[MATERIA, nombre]], quitar: [] } });
+  SpreadsheetApp.getActive().rename('Semáforos · ' + nombre);
+  // En las materias web se suma la documentación de la API, si nadie entregó nada todavía
+  if (/web|full/i.test(nombre) && hoja_('Entregas_equipo').getLastRow() < 2) aplicar_({ Entregas: { poner: [['API documentada', 9]], quitar: [] } });
+}
 function preparar() {
   preparar_();
+  if (!materia_()) {
+    const ui = SpreadsheetApp.getUi(), r = ui.prompt('¿Para qué materia es esta planilla?', 'El nombre aparece en los formularios y en los correos. Usá una planilla por materia.', ui.ButtonSet.OK_CANCEL), m = r.getResponseText().trim();
+    if (r.getSelectedButton() === ui.Button.OK && m) ponerMateria_(m);
+  }
   avisar_('La planilla está lista.\n\n1. Abrí el panel. En Ajustes, indicá el lunes de la semana 1.\n2. En Cargar, pegá la lista del curso.\n3. Seguí con el paso 2 del menú.');
 }
 function preparar_() {
@@ -1000,8 +1017,8 @@ function firma_(d) {
 }
 function abrir_(k, texto) {
   const p = propiedades_();
-  if (p.getProperty(k)) return FormApp.openById(p.getProperty(k));
-  const f = FormApp.create(FORMS[k]).setDescription(texto).setCollectEmail(true);
+  if (p.getProperty(k)) return FormApp.openById(p.getProperty(k)).setTitle(conMateria_(FORMS[k]));
+  const f = FormApp.create(conMateria_(FORMS[k])).setTitle(conMateria_(FORMS[k])).setDescription(texto).setCollectEmail(true);
   try { f.setPublished(true); } catch (e) { /* las versiones anteriores ya lo publican */ }
   p.setProperty(k, f.getId());
   return f;
@@ -1236,7 +1253,7 @@ function respuestas_() {
   aplicar_(diferencias(antes, aTablas(d)));
   Object.keys(hasta).forEach(k => p.setProperty(k + '_HASTA', String(hasta[k])));
   if (avisos.length) guardarAvisos_(avisos);
-  if (alertas.length && MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Un equipo pide que intervengas', body: alertas.join('\n\n') + '\n\nEs la versión de una parte: conviene hablar con la persona antes de decidir. Registrá qué hiciste en el panel, en su ficha.' });
+  if (alertas.length && MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: conMateria_('Un equipo pide que intervengas'), body: alertas.join('\n\n') + '\n\nEs la versión de una parte: conviene hablar con la persona antes de decidir. Registrá qué hiciste en el panel, en su ficha.' });
   return { total: total, avisos: avisos };
 }
 /** Corre en el momento en que un equipo envía un aviso. */
@@ -1349,7 +1366,7 @@ function generarInformes() {
 }
 function seguirInformes() {
   quitarActivador_('seguirInformes');
-  const p = propiedades_(), cola = JSON.parse(p.getProperty('COLA_INFORMES') || '[]'), w = Number(p.getProperty('SEMANA_INFORMES')), inicio = Date.now(), d = datos_(), r = calcular(d, w), a = analizar(d, w), enlaces = precargador_(d);
+  const p = propiedades_(), cola = JSON.parse(p.getProperty('COLA_INFORMES') || '[]'), w = Number(p.getProperty('SEMANA_INFORMES')), inicio = Date.now(), d = datos_(), r = calcular(d, w), a = analizar(d, w), enlaces = precargador_(d), materia = materia_();
   const hechos = {}; filasInformes_().forEach(f => { hechos[f[0] + '|' + f[1]] = true; });
   let nuevos = 0;
   while (cola.length && Date.now() - inicio < LIMITE_MS - 60000) {
@@ -1357,7 +1374,7 @@ function seguirInformes() {
     tanda.forEach((e, i) => r.equipos[e].integrantes.forEach(m => {
       if (hechos[w + '|' + m.est]) return; // nunca se envía dos veces el mismo informe
       const s = d.estudiantes.find(x => x.est === m.est), c = armarCorreo(d, datos[i], m.est, textos[i], enlaces(s));
-      filas.push([w, m.est, 'Informe de la semana ' + w + ' · ' + (r.equipos[e].proyecto || e), c.texto, c.origen, !s.correo ? 'Sin correo' : activos_() ? 'Pendiente' : 'Prueba', new Date()]);
+      filas.push([w, m.est, 'Informe de la semana ' + w + ' · ' + (r.equipos[e].proyecto || e) + (materia ? ' · ' + materia : ''), c.texto, c.origen, !s.correo ? 'Sin correo' : activos_() ? 'Pendiente' : 'Prueba', new Date()]);
     }));
     if (filas.length) { const h = hojaInformes_(), n = h.getLastRow() + 1; if (h.getMaxRows() < n + filas.length) h.insertRowsAfter(h.getMaxRows(), filas.length + 1); h.getRange(n, 1, filas.length, COL_INFORMES.length).setValues(filas.map(f => f.map(celda_))); nuevos += filas.length; }
     p.setProperty('COLA_INFORMES', JSON.stringify(cola));
@@ -1407,7 +1424,7 @@ function resumenDocente_(d, r, a, w) {
   l.push('', 'INFORMES', activos_() ? 'Se envían solos: ' + filas.length + ' de esta semana.' : 'Están en modo de prueba: no se envió ninguno. Revisalos en la pestaña Informes y activá los envíos desde el panel.');
   if (error) l.push('Claude no respondió en algún equipo (' + error + '). Esos informes salieron solo con los datos.');
   if (!activos_() && filas.length) l.push('', 'EJEMPLO', '', String(filas[0][3]).trim());
-  if (MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Resumen de la semana ' + w, body: l.join('\n') });
+  if (MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: conMateria_('Resumen de la semana ' + w), body: l.join('\n') });
 }
 
 function estadoInformes_() {
@@ -1421,7 +1438,7 @@ function panelInformes(semana) { exigirDocente_(); return iniciarInformes_(Numbe
 /* ---------- Vista para el curso: sin nombres, correos, DNI ni notas ---------- */
 
 function actualizarVista_(d, a) {
-  const p = propiedades_(), libro = p.getProperty('VISTA') ? SpreadsheetApp.openById(p.getProperty('VISTA')) : SpreadsheetApp.create('Proyectos: vista para el curso');
+  const p = propiedades_(), libro = p.getProperty('VISTA') ? SpreadsheetApp.openById(p.getProperty('VISTA')) : SpreadsheetApp.create(conMateria_('Proyectos: vista para el curso'));
   p.setProperty('VISTA', libro.getId());
   const h = libro.getSheets()[0], t = [['Comisión', 'Equipo', 'Aplicación', 'Sprint', 'Entregas hechas', 'Entregas vencidas', 'Tablero', 'Aplicación publicada']];
   d.proyectos.forEach(e => { const x = a[e.equipo]; t.push([e.comision, e.equipo, e.proyecto, x.sprint, x.entregas.hechas + ' de ' + x.entregas.total, x.entregas.vencidas.join(', '), e.tablero, e.produccion]); });

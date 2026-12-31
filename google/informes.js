@@ -84,7 +84,7 @@ function generarInformes() {
 }
 function seguirInformes() {
   quitarActivador_('seguirInformes');
-  const p = propiedades_(), cola = JSON.parse(p.getProperty('COLA_INFORMES') || '[]'), w = Number(p.getProperty('SEMANA_INFORMES')), inicio = Date.now(), d = datos_(), r = calcular(d, w), a = analizar(d, w), enlaces = precargador_(d);
+  const p = propiedades_(), cola = JSON.parse(p.getProperty('COLA_INFORMES') || '[]'), w = Number(p.getProperty('SEMANA_INFORMES')), inicio = Date.now(), d = datos_(), r = calcular(d, w), a = analizar(d, w), enlaces = precargador_(d), materia = materia_();
   const hechos = {}; filasInformes_().forEach(f => { hechos[f[0] + '|' + f[1]] = true; });
   let nuevos = 0;
   while (cola.length && Date.now() - inicio < LIMITE_MS - 60000) {
@@ -92,7 +92,7 @@ function seguirInformes() {
     tanda.forEach((e, i) => r.equipos[e].integrantes.forEach(m => {
       if (hechos[w + '|' + m.est]) return; // nunca se envía dos veces el mismo informe
       const s = d.estudiantes.find(x => x.est === m.est), c = armarCorreo(d, datos[i], m.est, textos[i], enlaces(s));
-      filas.push([w, m.est, 'Informe de la semana ' + w + ' · ' + (r.equipos[e].proyecto || e), c.texto, c.origen, !s.correo ? 'Sin correo' : activos_() ? 'Pendiente' : 'Prueba', new Date()]);
+      filas.push([w, m.est, 'Informe de la semana ' + w + ' · ' + (r.equipos[e].proyecto || e) + (materia ? ' · ' + materia : ''), c.texto, c.origen, !s.correo ? 'Sin correo' : activos_() ? 'Pendiente' : 'Prueba', new Date()]);
     }));
     if (filas.length) { const h = hojaInformes_(), n = h.getLastRow() + 1; if (h.getMaxRows() < n + filas.length) h.insertRowsAfter(h.getMaxRows(), filas.length + 1); h.getRange(n, 1, filas.length, COL_INFORMES.length).setValues(filas.map(f => f.map(celda_))); nuevos += filas.length; }
     p.setProperty('COLA_INFORMES', JSON.stringify(cola));
@@ -142,7 +142,7 @@ function resumenDocente_(d, r, a, w) {
   l.push('', 'INFORMES', activos_() ? 'Se envían solos: ' + filas.length + ' de esta semana.' : 'Están en modo de prueba: no se envió ninguno. Revisalos en la pestaña Informes y activá los envíos desde el panel.');
   if (error) l.push('Claude no respondió en algún equipo (' + error + '). Esos informes salieron solo con los datos.');
   if (!activos_() && filas.length) l.push('', 'EJEMPLO', '', String(filas[0][3]).trim());
-  if (MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Resumen de la semana ' + w, body: l.join('\n') });
+  if (MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: conMateria_('Resumen de la semana ' + w), body: l.join('\n') });
 }
 
 function estadoInformes_() {
@@ -156,7 +156,7 @@ function panelInformes(semana) { exigirDocente_(); return iniciarInformes_(Numbe
 /* ---------- Vista para el curso: sin nombres, correos, DNI ni notas ---------- */
 
 function actualizarVista_(d, a) {
-  const p = propiedades_(), libro = p.getProperty('VISTA') ? SpreadsheetApp.openById(p.getProperty('VISTA')) : SpreadsheetApp.create('Proyectos: vista para el curso');
+  const p = propiedades_(), libro = p.getProperty('VISTA') ? SpreadsheetApp.openById(p.getProperty('VISTA')) : SpreadsheetApp.create(conMateria_('Proyectos: vista para el curso'));
   p.setProperty('VISTA', libro.getId());
   const h = libro.getSheets()[0], t = [['Comisión', 'Equipo', 'Aplicación', 'Sprint', 'Entregas hechas', 'Entregas vencidas', 'Tablero', 'Aplicación publicada']];
   d.proyectos.forEach(e => { const x = a[e.equipo]; t.push([e.comision, e.equipo, e.proyecto, x.sprint, x.entregas.hechas + ' de ' + x.entregas.total, x.entregas.vencidas.join(', '), e.tablero, e.produccion]); });

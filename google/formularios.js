@@ -30,8 +30,8 @@ function firma_(d) {
 }
 function abrir_(k, texto) {
   const p = propiedades_();
-  if (p.getProperty(k)) return FormApp.openById(p.getProperty(k));
-  const f = FormApp.create(FORMS[k]).setDescription(texto).setCollectEmail(true);
+  if (p.getProperty(k)) return FormApp.openById(p.getProperty(k)).setTitle(conMateria_(FORMS[k]));
+  const f = FormApp.create(conMateria_(FORMS[k])).setTitle(conMateria_(FORMS[k])).setDescription(texto).setCollectEmail(true);
   try { f.setPublished(true); } catch (e) { /* las versiones anteriores ya lo publican */ }
   p.setProperty(k, f.getId());
   return f;
@@ -266,7 +266,7 @@ function respuestas_() {
   aplicar_(diferencias(antes, aTablas(d)));
   Object.keys(hasta).forEach(k => p.setProperty(k + '_HASTA', String(hasta[k])));
   if (avisos.length) guardarAvisos_(avisos);
-  if (alertas.length && MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Un equipo pide que intervengas', body: alertas.join('\n\n') + '\n\nEs la versión de una parte: conviene hablar con la persona antes de decidir. Registrá qué hiciste en el panel, en su ficha.' });
+  if (alertas.length && MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: conMateria_('Un equipo pide que intervengas'), body: alertas.join('\n\n') + '\n\nEs la versión de una parte: conviene hablar con la persona antes de decidir. Registrá qué hiciste en el panel, en su ficha.' });
   return { total: total, avisos: avisos };
 }
 /** Corre en el momento en que un equipo envía un aviso. */

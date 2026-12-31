@@ -831,7 +831,7 @@ function pSemana() {
   if (!d.proyectos.length) return `${franja()}<h1>Tu curso está vacío</h1><p style="margin-top:12px">Empezá por los equipos y sus integrantes. Podés pegar la lista desde una planilla.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a>`;
   const f0 = filtro(), r = calcular(d, ver), eq = Object.values(r.equipos).filter(deCom), mirar = Object.values(r.estudiantes).filter(x => x.estado !== 'Verde' && x.equipo && x.rol !== 'Baja' && deCom(r.equipos[x.equipo] || {})).sort((a, b) => orden[a.estado] - orden[b.estado] || a.equipo.localeCompare(b.equipo) || porNombre(a, b));
   const f = fecha(ver), act = d.param.act, a = conScrum() ? analizar(d, ver) : {};
-  return `${franja()}<div class="cab"><div><h1>Semana ${ver}</h1><p class="suave" style="margin:4px 0 0">${f ? 'Desde el lunes ' + dia(f) + '. ' : ''}${ver === act ? 'Es la semana actual del curso.' : `La semana actual es la ${act}.`}</p></div>${f0}${pasos()}
+  return `${franja()}<div class="cab"><div><h1>Semana ${ver}</h1><p class="suave" style="margin:4px 0 0">${nube?.materia ? esc(nube.materia) + '. ' : ''}${f ? 'Desde el lunes ' + dia(f) + '. ' : ''}${ver === act ? 'Es la semana actual del curso.' : `La semana actual es la ${act}.`}</p></div>${f0}${pasos()}
 ${ver !== act ? `<button data-a="fijar">Marcarla como actual</button>` : `<a class="boton" href="#/cargar/semana">Cargar la semana</a>`}</div>
 ${avisosEquipos()}
 <section><h2>${mirar.length ? `${mirar.length} ${mirar.length === 1 ? 'persona' : 'personas'} para mirar` : 'Nadie necesita atención especial'}</h2><p class="suave">${mirar.length ? 'El color es un motivo para conversar, no una sanción.' : 'Todo el curso está al día según los datos cargados.'}</p>

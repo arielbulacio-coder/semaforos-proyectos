@@ -37,7 +37,7 @@ const propiedades_ = () => PropertiesService.getScriptProperties();
 /* ---------- Panel ---------- */
 
 function abrirPanel() {
-  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutputFromFile('Panel').setWidth(1240).setHeight(760), 'Semáforos de proyectos');
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutputFromFile('Panel').setWidth(1240).setHeight(760), conMateria_('Semáforos de proyectos'));
 }
 /** Permite abrir el panel en el celular. Implementar como aplicación web: "Ejecutar como: yo" y "Acceso: solo yo". */
 function doGet() {
@@ -53,7 +53,7 @@ function exigirDocente_() { if (!esDocente_()) throw new Error('Solo el docente 
 function panelLeer() {
   exigirDocente_();
   preparar_();
-  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_() };
+  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), materia: materia_(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_() };
 }
 function panelGuardar(cambios) {
   exigirDocente_();
@@ -70,8 +70,25 @@ function panelGithub(semana) { exigirDocente_(); return iniciarGithub_(Number(se
 
 /* ---------- Pestañas ---------- */
 
+const MATERIA = 'Materia';
+function materia_() {
+  const f = hoja_('Parametros').getDataRange().getValues().find(x => x[0] === MATERIA);
+  return f ? String(f[1]).trim() : '';
+}
+const conMateria_ = t => { const m = materia_(); return m ? t + ' · ' + m : t; };
+/** Cada materia usa su propia planilla: tiene su calendario, sus equipos, sus formularios y sus entregas. */
+function ponerMateria_(nombre) {
+  aplicar_({ Parametros: { poner: [[MATERIA, nombre]], quitar: [] } });
+  SpreadsheetApp.getActive().rename('Semáforos · ' + nombre);
+  // En las materias web se suma la documentación de la API, si nadie entregó nada todavía
+  if (/web|full/i.test(nombre) && hoja_('Entregas_equipo').getLastRow() < 2) aplicar_({ Entregas: { poner: [['API documentada', 9]], quitar: [] } });
+}
 function preparar() {
   preparar_();
+  if (!materia_()) {
+    const ui = SpreadsheetApp.getUi(), r = ui.prompt('¿Para qué materia es esta planilla?', 'El nombre aparece en los formularios y en los correos. Usá una planilla por materia.', ui.ButtonSet.OK_CANCEL), m = r.getResponseText().trim();
+    if (r.getSelectedButton() === ui.Button.OK && m) ponerMateria_(m);
+  }
   avisar_('La planilla está lista.\n\n1. Abrí el panel. En Ajustes, indicá el lunes de la semana 1.\n2. En Cargar, pegá la lista del curso.\n3. Seguí con el paso 2 del menú.');
 }
 function preparar_() {
