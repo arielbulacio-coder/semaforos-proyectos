@@ -1,6 +1,8 @@
 /** Conexión con la planilla cuando la aplicación se abre dentro de Google. En la versión web, EN_GOOGLE es falso. */
 import { desdeTablas, aTablas, diferencias } from './tablas.js';
 export const EN_GOOGLE = !!globalThis.google?.script?.run;
+/** Dirección de la aplicación instalable. Cambiala si publicás tu propia copia. */
+export const APP = 'https://arielbulacio-coder.github.io/semaforos-proyectos/';
 let base = null, reloj = 0, enCurso = false, alCambiar = () => {}, actual = null;
 export const llamar = (f, ...a) => new Promise((si, no) => google.script.run.withSuccessHandler(si).withFailureHandler(e => no(new Error(String(e.message || e).replace(/^(Exception|Error|ScriptError): /, '')))) [f](...a));
 export const observar = f => { alCambiar = f; };
