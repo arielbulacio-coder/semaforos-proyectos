@@ -1,5 +1,5 @@
 import { calcular, controlar, vacio, SEMANAS } from './motor.js';
-import { abrir, guardar, olvidar, validar, importarPlanilla, descargar, csv } from './datos.js';
+import { abrir, guardar, olvidar, validar, importarPlanilla, leerPersona, limpiarDni, descargar, csv } from './datos.js';
 import { contar, limpiarRepo } from './github.js';
 import { mensaje, pedidoIndividual, pedidoGrupal } from './textos.js';
 
@@ -17,6 +17,16 @@ const leerNum = v => { const t = String(v).trim().replace(',', '.'); return t ==
 const limita = (v, a, b) => (v === null ? null : Math.min(b, Math.max(a, v)));
 const fecha = w => { if (!d.param.lunes) return ''; const f = new Date(d.param.lunes + 'T00:00:00'); f.setDate(f.getDate() + (w - 1) * 7); return f; };
 const dia = f => (f ? f.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : '');
+const ficha = c => d.estudiantes.find(s => s.est === c) || { est: c };
+const nom = c => { const s = ficha(c); return [s.apellido, s.nombre].filter(Boolean).join(', ') || c; };
+const verDni = v => (/^\d{7,8}$/.test(v || '') ? v.replace(/\B(?=(\d{3})+$)/g, '.') : v || '');
+const porNombre = (a, b) => nom(a.est).localeCompare(nom(b.est), 'es');
+/** Quita nombres, DNI y usuarios de un texto antes de llevarlo a un asistente de IA. */
+function sinNombres(t) {
+  for (const s of d.estudiantes) for (const v of [s.dni, verDni(s.dni), [s.nombre, s.apellido].filter(Boolean).join(' '), [s.apellido, s.nombre].filter(Boolean).join(' '), s.usuario, s.apellido, s.nombre, ...`${s.apellido} ${s.nombre}`.split(' ')])
+    if (v && v.length > 2) t = t.replace(new RegExp('(?<![\\p{L}\\d])' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\d])', 'giu'), s.est);
+  return t;
+}
 const orden = { Rojo: 0, Amarillo: 1, Pendiente: 2, Verde: 3 };
 
 function avisar(texto, boton, accion) {
@@ -46,29 +56,29 @@ const bienvenida = () => `<h1>Seguí a cada equipo y a cada estudiante</h1>
 <p style="margin-top:12px">Un semáforo semanal muestra a quién conviene acercarse. Al cierre, la aplicación sugiere una nota grupal y una individual, con la cuenta a la vista. La nota la decidís vos.</p>
 <div class="inicio">
 <button data-a="ejemplo"><b>Ver un ejemplo</b><small>Seis equipos ficticios para probar todo.</small></button>
-<button data-a="nuevo"><b>Empezar mi curso</b><small>Cargás equipos y estudiantes con códigos.</small></button>
+<button data-a="nuevo"><b>Empezar mi curso</b><small>Cargás los equipos y la lista de estudiantes.</small></button>
 <button data-a="elegir-xlsx"><b>Traer mi planilla</b><small>El archivo .xlsx de «Semáforos de proyectos».</small></button>
 <button data-a="elegir-json"><b>Abrir un respaldo</b><small>Un archivo guardado desde esta aplicación.</small></button></div>
-<section><h2>Dónde quedan los datos</h2><p>En este dispositivo. No hay servidor ni cuentas, y nadie más puede verlos. Usá códigos en lugar de nombres y guardá respaldos.</p></section>`;
+<section><h2>Dónde quedan los datos</h2><p>En este dispositivo. No se envían a ningún servidor. Como incluyen nombres y DNI, usá un dispositivo tuyo, con clave, y guardá los respaldos en un lugar privado.</p></section>`;
 
 const franja = () => (d.ejemplo ? `<div class="franja"><p><b>Estás viendo datos ficticios.</b> Podés cambiar lo que quieras.</p><button data-a="nuevo">Empezar mi curso</button><button data-a="elegir-xlsx">Traer mi planilla</button></div>` : '');
 
 const pasos = () => `<div class="pasos"><button data-a="sem" data-v="-1" aria-label="Semana anterior" ${ver <= d.param.ini ? 'disabled' : ''}>‹</button><button data-a="sem" data-v="1" aria-label="Semana siguiente" ${ver >= d.param.ini + SEMANAS - 1 ? 'disabled' : ''}>›</button></div>`;
 
 function pSemana() {
-  if (!d.proyectos.length) return `${franja()}<h1>Tu curso está vacío</h1><p style="margin-top:12px">Empezá por los equipos y sus integrantes. Todo lo demás se une por esos códigos.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a>`;
-  const r = calcular(d, ver), eq = Object.values(r.equipos), mirar = Object.values(r.estudiantes).filter(x => x.estado !== 'Verde').sort((a, b) => orden[a.estado] - orden[b.estado] || a.equipo.localeCompare(b.equipo));
+  if (!d.proyectos.length) return `${franja()}<h1>Tu curso está vacío</h1><p style="margin-top:12px">Empezá por los equipos y sus integrantes. Podés pegar la lista desde una planilla.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a>`;
+  const r = calcular(d, ver), eq = Object.values(r.equipos), mirar = Object.values(r.estudiantes).filter(x => x.estado !== 'Verde').sort((a, b) => orden[a.estado] - orden[b.estado] || a.equipo.localeCompare(b.equipo) || porNombre(a, b));
   const f = fecha(ver), act = d.param.act;
   return `${franja()}<div class="cab"><div><h1>Semana ${ver}</h1><p class="suave" style="margin:4px 0 0">${f ? 'Desde el lunes ' + dia(f) + '. ' : ''}${ver === act ? 'Es la semana actual del curso.' : `La semana actual es la ${act}.`}</p></div>${pasos()}
 ${ver !== act ? `<button data-a="fijar">Marcarla como actual</button>` : `<a class="boton" href="#/cargar/semana">Cargar la semana</a>`}</div>
 <section><h2>${mirar.length ? `${mirar.length} ${mirar.length === 1 ? 'persona' : 'personas'} para mirar` : 'Nadie necesita atención especial'}</h2><p class="suave">${mirar.length ? 'El color es un motivo para conversar, no una sanción.' : 'Todo el curso está al día según los datos cargados.'}</p>
-${mirar.length ? `<ul class="lista">${mirar.map(x => `<li><a href="${ruta('estudiante', x.est)}">${luz(x.estado)}<span><b>${esc(x.est)}</b> <span class="suave">${esc(x.equipo)}</span><br>${esc(x.motivo)}</span><span class="der suave">${x.commits} commits, ${x.pr} PR</span></a></li>`).join('')}</ul>` : ''}</section>
-<section><h2>Equipos</h2><ul class="lista">${eq.map(e => `<li><a href="${ruta('equipo', e.equipo)}">${luz(e.estado)}<span><b>${esc(e.equipo)}</b> <span class="suave">${esc(e.proyecto)}</span><br><span class="luces">${e.integrantes.map(x => luz(x.estado, 'c', x.est + ': ')).join('')}</span></span><span class="der suave">${e.informes} de ${e.integrantes.length} informes${e.bloqueos ? `<br>${e.bloqueos} con bloqueo` : ''}</span></a></li>`).join('')}</ul></section>`;
+${mirar.length ? `<ul class="lista">${mirar.map(x => `<li><a href="${ruta('estudiante', x.est)}">${luz(x.estado)}<span><b>${esc(nom(x.est))}</b> <span class="suave">${esc(x.equipo)}</span><br>${esc(x.motivo)}</span><span class="der suave">${x.commits} commits, ${x.pr} PR</span></a></li>`).join('')}</ul>` : ''}</section>
+<section><h2>Equipos</h2><ul class="lista">${eq.map(e => `<li><a href="${ruta('equipo', e.equipo)}">${luz(e.estado)}<span><b>${esc(e.equipo)}</b> <span class="suave">${esc(e.proyecto)}</span><br><span class="luces">${e.integrantes.map(x => luz(x.estado, 'c', nom(x.est) + ': ')).join('')}</span></span><span class="der suave">${e.informes} de ${e.integrantes.length} informes${e.bloqueos ? `<br>${e.bloqueos} con bloqueo` : ''}</span></a></li>`).join('')}</ul></section>`;
 }
 
 const historia = (m, titulo) => {
   const ws = m[0]?.filas.map(f => f.semana) || [];
-  return `<div class="desliza"><table><thead><tr><th scope="col">${titulo}</th>${ws.map(w => `<th scope="col" class="cen">S${w}</th>`).join('')}<th scope="col">Commits</th><th scope="col">PR</th><th scope="col">Cumplimiento</th></tr></thead><tbody>${m.map(x => `<tr><td><a href="${ruta('estudiante', x.est)}">${esc(x.est)}</a></td>${x.filas.map(f => `<td class="cen">${luz(f.estado, 'c', `Semana ${f.semana}: `)}</td>`).join('')}<td>${x.commits}</td><td>${x.pr}</td><td>${pct(x.cumplimiento)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="desliza"><table><thead><tr><th scope="col">${titulo}</th>${ws.map(w => `<th scope="col" class="cen">S${w}</th>`).join('')}<th scope="col">Commits</th><th scope="col">PR</th><th scope="col">Cumplimiento</th></tr></thead><tbody>${[...m].sort(porNombre).map(x => `<tr><td class="quien"><a href="${ruta('estudiante', x.est)}">${esc(nom(x.est))}</a></td>${x.filas.map(f => `<td class="cen">${luz(f.estado, 'c', `Semana ${f.semana}: `)}</td>`).join('')}<td>${x.commits}</td><td>${x.pr}</td><td>${pct(x.cumplimiento)}</td></tr>`).join('')}</tbody></table></div>`;
 };
 
 function fichaEquipo(e) {
@@ -81,9 +91,9 @@ function pEquipo(id) {
   const r = calcular(d, ver), e = r.equipos[id];
   if (!e) return noEsta('ese equipo');
   const links = [['Repositorio', e.repo ? 'https://github.com/' + limpiarRepo(e.repo) : ''], ['Tablero', e.tablero], ['Diseño', e.diseno], ['Aplicación', e.produccion]].filter(x => url(x[1]));
-  return `<a class="volver" href="#/semana">‹ Semana ${ver}</a><div class="cab">${luz(e.estado, 'g')}<div><h1>${esc(id)}</h1><p class="suave" style="margin:4px 0 0">${esc(e.proyecto)}${e.comision ? ' · ' + esc(e.comision) : ''} · Lidera ${esc(e.lider || 'nadie todavía')}</p></div>${pasos()}</div>
+  return `<a class="volver" href="#/semana">‹ Semana ${ver}</a><div class="cab">${luz(e.estado, 'g')}<div><h1>${esc(id)}</h1><p class="suave" style="margin:4px 0 0">${esc(e.proyecto)}${e.comision ? ' · ' + esc(e.comision) : ''} · Lidera ${esc(e.lider ? nom(e.lider) : 'nadie todavía')}</p></div>${pasos()}</div>
 ${links.length ? `<p class="fila" style="margin-top:16px">${links.map(([t, u]) => `<a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${t}</a>`).join('')}</p>` : ''}
-<section><h2>Integrantes</h2>${e.integrantes.length ? historia(e.integrantes, 'Código') : '<p>Todavía no hay integrantes. <a href="#/cargar/equipos">Agregalos</a>.</p>'}
+<section><h2>Integrantes</h2>${e.integrantes.length ? historia(e.integrantes, 'Estudiante') : '<p>Todavía no hay integrantes. <a href="#/cargar/equipos">Agregalos</a>.</p>'}
 <p class="fila" style="margin-top:16px"><button data-a="ia-equipo" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button><a class="boton" href="${ruta('cargar', 'pares', id)}">Cargar evaluación 360</a></p></section>
 <section><h2>Nota grupal</h2><p class="suave">La colaboración sale de los aportes hasta la semana ${ver}. Las otras cuatro partes las ponés vos.</p>
 <form class="campos" data-f="notas" data-v="${esc(id)}">${[['tecnica', 'Técnica', 4], ['gestion', 'Gestión', 2], ['reflexion', 'Reflexión', 0.5], ['defensa', 'Defensa', 1]].map(([k, t, m]) => `<label>${t} <small>de 0 a ${nf(m, m % 1 ? 1 : 0)}</small><input inputmode="decimal" name="${k}" data-m="${m}" value="${e[k] === null ? '' : String(e[k]).replace('.', ',')}"></label>`).join('')}</form>
@@ -102,14 +112,14 @@ function fichaPersona(x) {
 function pPersona(id) {
   const x = calcular(d, ver).estudiantes[id];
   if (!x) return noEsta('ese estudiante');
-  const p = d.param, inf = d.semanal.filter(i => i.est === id && i.semana <= ver).sort((a, b) => b.semana - a.semana), dec = d.decisiones[id];
+  const s = ficha(id), p = d.param, inf = d.semanal.filter(i => i.est === id && i.semana <= ver).sort((a, b) => b.semana - a.semana), dec = d.decisiones[id];
   const filas = [['Evaluación de pares', p.pP, x.pares, x.evaluaciones + ' evaluaciones'], ['Contribución', p.pG, x.contribucion, `${x.commits} commits, ${x.pr} PR`], ['Reparto del esfuerzo', p.pE, x.esfuerzo, x.esfuerzoPct === null ? '' : `le asignan ${nf(x.esfuerzoPct, 0)} de 100`], ['Liderazgo', p.pL, x.lider, x.lider === null ? 'su peso se reparte' : '']];
-  return `<a class="volver" href="${ruta('equipo', x.equipo)}">‹ ${esc(x.equipo)}</a><div class="cab">${luz(x.estado, 'g')}<div><h1>${esc(id)}</h1><p style="margin:4px 0 0">${esc(x.motivo)}</p></div>${pasos()}</div>
-<section><h2>Semana a semana</h2>${historia([x], 'Código')}
+  return `<a class="volver" href="${ruta('equipo', x.equipo)}">‹ ${esc(x.equipo)}</a><div class="cab">${luz(x.estado, 'g')}<div><h1>${esc(nom(id))}</h1><p class="suave" style="margin:4px 0 0">${s.dni ? 'DNI ' + esc(verDni(s.dni)) : 'Sin DNI cargado'} · Código ${esc(id)}${s.usuario ? ' · GitHub: ' + esc(s.usuario) : ''}</p><p style="margin:4px 0 0">${esc(x.motivo)}</p></div>${pasos()}</div>
+<section><h2>Semana a semana</h2>${historia([x], 'Estudiante')}
 <dl class="datos"><div><dt>Informes</dt><dd>${x.filas.filter(f => f.informe).length} de ${x.filas.length}</dd></div><div><dt>Liderazgo, de 1 a 5</dt><dd>${nf(x.lider, 1)}</dd></div><div><dt>Rol</dt><dd style="font-size:1.0625rem">${esc(x.rol || '—')}</dd></div></dl></section>
 <section><h2>Últimos informes</h2>${inf.slice(0, 3).map(i => `<blockquote><b>Semana ${i.semana}</b><br>${esc(i.hice || 'Entregado, sin detalle.')}${i.bloqueo ? `<br><b>Bloqueo:</b> ${esc(i.detalle || 'sin detalle')}` : ''}${i.proximo ? `<br>Próximo paso: ${esc(i.proximo)}` : ''}${url(i.enlace) ? `<br><a href="${esc(url(i.enlace))}" target="_blank" rel="noopener noreferrer">Ver evidencia</a>` : ''}</blockquote>`).join('') || '<p class="suave">Todavía no hay informes.</p>'}</section>
-<section><h2>Acercarse</h2><p class="suave">Leé el mensaje y cambialo antes de enviarlo.</p><textarea id="msj" aria-label="Mensaje">${esc(mensaje(x.motivo))}</textarea>
-<p class="fila" style="margin-top:10px"><button data-a="correo">Abrir en el correo</button><button data-a="copiar-msj">Copiar mensaje</button><button data-a="ia-persona" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button></p></section>
+<section><h2>Acercarse</h2><p class="suave">Leé el mensaje y cambialo antes de enviarlo.</p><textarea id="msj" aria-label="Mensaje">${esc(mensaje(x.motivo, s.nombre))}</textarea>
+<p class="fila" style="margin-top:10px"><button data-a="correo">Abrir en el correo</button><button data-a="copiar-msj">Copiar mensaje</button><button data-a="ia-persona" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button></p><p class="suave" style="margin-top:10px">La ficha lleva el código en lugar del nombre y el DNI. Revisala antes de pegarla.</p></section>
 <section><h2>Nota individual</h2><p class="suave">Con los datos hasta la semana ${ver}.${x.revisar ? ` <b>${esc(x.revisar)}.</b>` : ''}</p>
 <div class="cuenta"><div class="desliza" style="margin:0"><table><thead><tr><th scope="col">Componente</th><th scope="col">Peso</th><th scope="col">Valor, de 1 a 5</th><th scope="col" class="izq">Detalle</th></tr></thead><tbody>${filas.map(f => `<tr><td>${f[0]}</td><td>${pct(f[1])}</td><td>${nf(f[2])}</td><td class="izq">${esc(f[3])}</td></tr>`).join('')}</tbody></table></div>
 <p style="margin:14px 0 0">${x.sugerida === null ? 'No hay nota sugerida: falta algún dato.' : `Puntaje ${nf(x.puntaje)} → factor ${nf(x.factor)}. Nota grupal ${nf(x.notaGrupal)} × ${nf(x.factor)} = <b style="font-size:1.375rem">${nf(x.sugerida)}</b> sugerida.`}</p></div>
@@ -121,7 +131,7 @@ function pCierre() {
   const r = calcular(d, ver), eq = Object.values(r.equipos), m = Object.values(r.estudiantes);
   const listas = m.filter(x => d.decisiones[x.est]).length;
   return `${franja()}<div class="cab"><div><h1>Cierre</h1><p class="suave" style="margin:4px 0 0">Con datos hasta la semana ${ver}. ${listas} de ${m.length} notas decididas.</p></div>${pasos()}<button data-a="csv" ${m.length ? '' : 'disabled'}>Descargar notas</button></div>
-${eq.map(e => `<section><h2>${luz(e.colorNota, 'c')} <a href="${ruta('equipo', e.equipo)}">${esc(e.equipo)}</a></h2><p class="suave">Nota grupal sugerida: <b>${nf(e.nota)}</b>. ${faltaGrupal(e)}</p>${e.integrantes.length ? `<div class="desliza"><table><thead><tr><th scope="col">Código</th><th scope="col">Contribución</th><th scope="col">Pares</th><th scope="col">Esfuerzo</th><th scope="col">Liderazgo</th><th scope="col">Factor</th><th scope="col">Sugerida</th><th scope="col">Decidida</th><th scope="col" class="izq">Para revisar</th></tr></thead><tbody>${e.integrantes.map(x => `<tr><td>${luz(x.colorNota, 'c')} <a href="${ruta('estudiante', x.est)}">${esc(x.est)}</a></td><td>${nf(x.contribucion, 1)}</td><td>${nf(x.pares, 1)}</td><td>${nf(x.esfuerzo, 1)}</td><td>${nf(x.lider, 1)}</td><td>${nf(x.factor)}</td><td>${nf(x.sugerida)}</td><td><b>${nf(d.decisiones[x.est]?.nota)}</b></td><td class="izq">${esc(x.revisar)}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`).join('') || '<p style="margin-top:20px">Todavía no hay equipos.</p>'}`;
+${eq.map(e => `<section><h2>${luz(e.colorNota, 'c')} <a href="${ruta('equipo', e.equipo)}">${esc(e.equipo)}</a></h2><p class="suave">Nota grupal sugerida: <b>${nf(e.nota)}</b>. ${faltaGrupal(e)}</p>${e.integrantes.length ? `<div class="desliza"><table><thead><tr><th scope="col">Estudiante</th><th scope="col">DNI</th><th scope="col">Contribución</th><th scope="col">Pares</th><th scope="col">Esfuerzo</th><th scope="col">Liderazgo</th><th scope="col">Factor</th><th scope="col">Sugerida</th><th scope="col">Decidida</th><th scope="col" class="izq">Para revisar</th></tr></thead><tbody>${[...e.integrantes].sort(porNombre).map(x => `<tr><td class="quien">${luz(x.colorNota, 'c')} <a href="${ruta('estudiante', x.est)}">${esc(nom(x.est))}</a></td><td>${esc(verDni(ficha(x.est).dni))}</td><td>${nf(x.contribucion, 1)}</td><td>${nf(x.pares, 1)}</td><td>${nf(x.esfuerzo, 1)}</td><td>${nf(x.lider, 1)}</td><td>${nf(x.factor)}</td><td>${nf(x.sugerida)}</td><td><b>${nf(d.decisiones[x.est]?.nota)}</b></td><td class="izq">${esc(x.revisar)}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`).join('') || '<p style="margin-top:20px">Todavía no hay equipos.</p>'}`;
 }
 
 /* ---------- Carga ---------- */
@@ -131,23 +141,24 @@ let eqSel = '', evSel = '';
 
 function cEquipos() {
   const a = controlar(d);
-  return `<section><h2>Agregar un equipo</h2><form data-f="equipo" class="campos"><label>Nombre del equipo<input name="equipo" required maxlength="40"></label><label>Proyecto<input name="proyecto" maxlength="80"></label><label>Repositorio <small>usuario/repositorio</small><input name="repo" autocapitalize="off"></label><label style="grid-column:1/-1">Integrantes <small>Uno por línea: código, usuario de GitHub. El primero queda como líder.</small><textarea name="gente" placeholder="E1, usuario1&#10;E2, usuario2" autocapitalize="off"></textarea></label><button class="fuerte">Agregar equipo</button></form></section>
+  return `<section><h2>Agregar un equipo</h2><form data-f="equipo" class="campos"><label>Nombre del equipo<input name="equipo" required maxlength="40"></label><label>Proyecto<input name="proyecto" maxlength="80"></label><label>Repositorio <small>usuario/repositorio</small><input name="repo" autocapitalize="off"></label><label style="grid-column:1/-1">Integrantes <small>Uno por línea: apellido, nombre, DNI, usuario de GitHub. Podés pegar esas columnas desde una planilla. El primero queda como líder.</small><textarea name="gente" placeholder="Apellido, Nombre, 12345678, usuario1&#10;Apellido, Nombre, 23456789, usuario2" autocapitalize="off"></textarea></label><button class="fuerte">Agregar equipo</button></form></section>
 ${a.length && d.proyectos.length ? `<section><h2>Para corregir</h2><ul class="simple">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
-<section><h2>Equipos cargados</h2>${d.proyectos.map((e, i) => { const m = d.estudiantes.filter(s => s.equipo === e.equipo); return `<details><summary>${esc(e.equipo)} <span class="suave">${m.length} integrantes</span></summary><div><form class="campos" data-f="editar" data-v="${i}">${[['proyecto', 'Proyecto'], ['comision', 'Comisión'], ['repo', 'Repositorio'], ['tablero', 'Enlace al tablero'], ['diseno', 'Enlace al diseño'], ['produccion', 'Enlace a la aplicación']].map(([k, t]) => `<label>${t}<input name="${k}" value="${esc(e[k])}"></label>`).join('')}<label>Líder<select name="lider"><option value=""></option>${m.map(s => `<option ${s.est === e.lider ? 'selected' : ''}>${esc(s.est)}</option>`).join('')}</select></label></form>
-<div class="desliza"><table><thead><tr><th scope="col">Código</th><th scope="col" class="izq">Usuario de GitHub</th><th></th></tr></thead><tbody>${m.map(s => `<tr><td>${esc(s.est)}</td><td class="izq"><input class="largo" data-c="usuario" data-v="${esc(s.est)}" value="${esc(s.usuario)}" aria-label="Usuario de ${esc(s.est)}" autocapitalize="off"></td><td><button class="peligro" data-a="borrar-est" data-v="${esc(s.est)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>
-<form class="fila" data-f="sumar" data-v="${esc(e.equipo)}" style="margin:12px 0"><input name="linea" placeholder="Código, usuario de GitHub" aria-label="Nuevo integrante" style="flex:1 1 220px;width:auto" autocapitalize="off" required><button>Sumar integrante</button><button type="button" class="peligro" data-a="borrar-eq" data-v="${esc(e.equipo)}">Borrar equipo</button></form></div></details>`; }).join('') || '<p class="suave">Todavía no hay equipos.</p>'}</section>`;
+${d.estudiantes.some(s => !s.apellido || !s.nombre || !s.dni) ? `<section><h2>Completar nombres y DNI</h2><form data-f="nombres"><label>Lista <small>Uno por línea: código, apellido, nombre, DNI.</small><textarea name="lista" required placeholder="${esc(d.estudiantes.find(s => !s.apellido || !s.nombre || !s.dni).est)}, Apellido, Nombre, 12345678"></textarea></label><button class="fuerte" style="margin-top:12px">Completar</button></form></section>` : ''}
+<section><h2>Equipos cargados</h2>${d.proyectos.map((e, i) => { const m = d.estudiantes.filter(s => s.equipo === e.equipo); return `<details><summary>${esc(e.equipo)} <span class="suave">${m.length} ${m.length === 1 ? 'integrante' : 'integrantes'}</span></summary><div><form class="campos" data-f="editar" data-v="${i}">${[['proyecto', 'Proyecto'], ['comision', 'Comisión'], ['repo', 'Repositorio'], ['tablero', 'Enlace al tablero'], ['diseno', 'Enlace al diseño'], ['produccion', 'Enlace a la aplicación']].map(([k, t]) => `<label>${t}<input name="${k}" value="${esc(e[k])}"></label>`).join('')}<label>Líder<select name="lider"><option value=""></option>${m.map(s => `<option value="${esc(s.est)}" ${s.est === e.lider ? 'selected' : ''}>${esc(nom(s.est))}</option>`).join('')}</select></label></form>
+<div class="desliza"><table><thead><tr><th scope="col">Código</th><th scope="col" class="izq">Apellido</th><th scope="col" class="izq">Nombre</th><th scope="col" class="izq">DNI</th><th scope="col" class="izq">Usuario de GitHub</th><th></th></tr></thead><tbody>${m.map(s => `<tr><td>${esc(s.est)}</td>${[['apellido', 'Apellido'], ['nombre', 'Nombre'], ['dni', 'DNI'], ['usuario', 'Usuario']].map(([k, t]) => `<td class="izq"><input class="medio" data-c="${k}" data-v="${esc(s.est)}" value="${esc(k === 'dni' ? verDni(s.dni) : s[k])}" aria-label="${t} de ${esc(s.est)}" ${k === 'usuario' ? 'autocapitalize="off"' : ''}></td>`).join('')}<td><button class="peligro" data-a="borrar-est" data-v="${esc(s.est)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>
+<form class="fila" data-f="sumar" data-v="${esc(e.equipo)}" style="margin:12px 0"><input name="linea" placeholder="Apellido, Nombre, DNI, usuario de GitHub" aria-label="Nuevo integrante" style="flex:1 1 220px;width:auto" autocapitalize="off" required><button>Sumar integrante</button><button type="button" class="peligro" data-a="borrar-eq" data-v="${esc(e.equipo)}">Borrar equipo</button></form></div></details>`; }).join('') || '<p class="suave">Todavía no hay equipos.</p>'}</section>`;
 }
 
 function cSemana() {
   if (!d.proyectos.length) return sinEquipos();
   if (!d.proyectos.some(e => e.equipo === eqSel)) eqSel = d.proyectos[0].equipo;
-  const e = d.proyectos.find(x => x.equipo === eqSel), m = d.estudiantes.filter(s => s.equipo === eqSel);
+  const e = d.proyectos.find(x => x.equipo === eqSel), m = d.estudiantes.filter(s => s.equipo === eqSel).sort(porNombre);
   return `<section><div class="cab"><div><h2>Semana ${ver}</h2><p class="suave" style="margin:0">Los cambios se guardan solos.</p></div>${pasos()}${elegir('eq-sem', eqSel)}</div>
-<div class="desliza"><table><thead><tr><th scope="col">Código</th><th scope="col" class="cen">Pude revisar</th><th scope="col">Commits válidos</th><th scope="col">PR aprobados</th><th scope="col" class="cen">Envió informe</th><th scope="col" class="izq">Bloqueo</th><th scope="col">Liderazgo, 1 a 5</th></tr></thead><tbody>${m.map(s => {
+<div class="desliza"><table><thead><tr><th scope="col">Estudiante</th><th scope="col" class="cen">Pude revisar</th><th scope="col">Commits válidos</th><th scope="col">PR aprobados</th><th scope="col" class="cen">Envió informe</th><th scope="col" class="izq">Bloqueo</th><th scope="col">Liderazgo, 1 a 5</th></tr></thead><tbody>${m.map(s => {
     const g = d.github.find(x => x.semana === ver && x.est === s.est), i = d.semanal.find(x => x.semana === ver && x.est === s.est);
     const l = d.liderazgo.filter(x => x.semana === ver && x.evaluado === s.est && (s.est === e.lider ? x.evaluador !== s.est : x.evaluador === e.lider)), jefe = s.est === e.lider, varios = jefe && l.some(x => x.evaluador !== 'Equipo');
-    const a = (k, t) => `data-c="${k}" data-v="${esc(s.est)}" aria-label="${t} de ${esc(s.est)}"`;
-    return `<tr><td>${esc(s.est)}${jefe ? ' <span class="suave">líder</span>' : ''}</td><td class="cen"><input type="checkbox" ${a('acceso', 'Pude revisar los aportes')} ${g?.acceso ? 'checked' : ''}></td><td><input type="number" min="0" max="999" ${a('commits', 'Commits')} value="${g?.acceso ? g.commits : ''}"></td><td><input type="number" min="0" max="999" ${a('pr', 'PR aprobados')} value="${g?.acceso ? g.pr : ''}"></td><td class="cen"><input type="checkbox" ${a('informe', 'Informe')} ${i ? 'checked' : ''}></td><td class="izq"><input class="largo" ${a('bloqueo', 'Bloqueo')} value="${i?.bloqueo ? esc(i.detalle || 'Sí') : ''}" placeholder="Vacío si no hay"></td><td>${varios ? nf(l.reduce((x, y) => x + y.puntaje, 0) / l.length, 1) : `<input type="number" min="1" max="5" ${a('puntaje', 'Liderazgo')} value="${l[0]?.puntaje ?? ''}">`}</td></tr>`; }).join('')}</tbody></table></div>
+    const a = (k, t) => `data-c="${k}" data-v="${esc(s.est)}" aria-label="${t} de ${esc(nom(s.est))}"`;
+    return `<tr><td class="quien">${esc(nom(s.est))}${jefe ? ' <span class="suave">líder</span>' : ''}</td><td class="cen"><input type="checkbox" ${a('acceso', 'Pude revisar los aportes')} ${g?.acceso ? 'checked' : ''}></td><td><input type="number" min="0" max="999" ${a('commits', 'Commits')} value="${g?.acceso ? g.commits : ''}"></td><td><input type="number" min="0" max="999" ${a('pr', 'PR aprobados')} value="${g?.acceso ? g.pr : ''}"></td><td class="cen"><input type="checkbox" ${a('informe', 'Informe')} ${i ? 'checked' : ''}></td><td class="izq"><input class="largo" ${a('bloqueo', 'Bloqueo')} value="${i?.bloqueo ? esc(i.detalle || 'Sí') : ''}" placeholder="Vacío si no hay"></td><td>${varios ? nf(l.reduce((x, y) => x + y.puntaje, 0) / l.length, 1) : `<input type="number" min="1" max="5" ${a('puntaje', 'Liderazgo')} value="${l[0]?.puntaje ?? ''}">`}</td></tr>`; }).join('')}</tbody></table></div>
 <p class="suave" style="margin-top:12px">Los commits válidos no incluyen fusiones ni bots. Un PR cuenta si lo aprobó otra persona. En «Liderazgo», quien lidera puntúa a su equipo, y el equipo a quien lidera.</p></section>`;
 }
 
@@ -164,13 +175,13 @@ function cPares(id) {
   if (!m.some(s => s.est === evSel)) evSel = m[0]?.est || '';
   const v = x => d.eval360.find(y => y.evaluador === evSel && y.evaluado === x) || {};
   return `<section><h2>Evaluación 360 del cierre</h2><p class="suave">Cada estudiante evalúa a sus compañeros de 1 a 5 y reparte 100 puntos de esfuerzo entre todo el equipo, incluida su propia parte.</p>
-<div class="campos">${elegir('eq-par', eqSel)}<label>Responde<select id="ev-par">${m.map(s => `<option ${s.est === evSel ? 'selected' : ''}>${esc(s.est)}</option>`).join('')}</select></label></div>
-${m.length ? `<form data-f="pares"><div class="desliza"><table><thead><tr><th scope="col">Evalúa a</th><th scope="col">Cumplió</th><th scope="col">Calidad</th><th scope="col">Comunicación</th><th scope="col">Ayuda</th><th scope="col">Esfuerzo</th><th scope="col" class="izq">Un hecho concreto</th></tr></thead><tbody>${m.map(s => { const y = v(s.est), yo = s.est === evSel; return `<tr data-p="${esc(s.est)}"><td>${esc(s.est)}${yo ? ' <span class="suave">su parte</span>' : ''}</td>${['cumplimiento', 'calidad', 'comunicacion', 'ayuda'].map(k => `<td>${yo ? '' : `<input type="number" min="1" max="5" name="${k}" aria-label="${k} de ${esc(s.est)}" value="${y[k] ?? ''}">`}</td>`).join('')}<td><input type="number" min="0" max="100" name="esfuerzo" aria-label="Esfuerzo de ${esc(s.est)}" value="${y.esfuerzo ?? ''}"></td><td class="izq">${yo ? '' : `<input class="largo" name="hecho" aria-label="Hecho sobre ${esc(s.est)}" value="${esc(y.hecho || '')}">`}</td></tr>`; }).join('')}</tbody></table></div><p class="fila" style="margin-top:14px"><button class="fuerte">Guardar respuesta</button><span id="suma" class="suave"></span></p></form>` : '<p>Este equipo no tiene integrantes.</p>'}
+<div class="campos">${elegir('eq-par', eqSel)}<label>Responde<select id="ev-par">${m.map(s => `<option value="${esc(s.est)}" ${s.est === evSel ? 'selected' : ''}>${esc(nom(s.est))}</option>`).join('')}</select></label></div>
+${m.length ? `<form data-f="pares"><div class="desliza"><table><thead><tr><th scope="col">Evalúa a</th><th scope="col">Cumplió</th><th scope="col">Calidad</th><th scope="col">Comunicación</th><th scope="col">Ayuda</th><th scope="col">Esfuerzo</th><th scope="col" class="izq">Un hecho concreto</th></tr></thead><tbody>${m.map(s => { const y = v(s.est), yo = s.est === evSel; return `<tr data-p="${esc(s.est)}"><td class="quien">${esc(nom(s.est))}${yo ? ' <span class="suave">su parte</span>' : ''}</td>${['cumplimiento', 'calidad', 'comunicacion', 'ayuda'].map(k => `<td>${yo ? '' : `<input type="number" min="1" max="5" name="${k}" aria-label="${k} de ${esc(nom(s.est))}" value="${y[k] ?? ''}">`}</td>`).join('')}<td><input type="number" min="0" max="100" name="esfuerzo" aria-label="Esfuerzo de ${esc(nom(s.est))}" value="${y.esfuerzo ?? ''}"></td><td class="izq">${yo ? '' : `<input class="largo" name="hecho" aria-label="Hecho sobre ${esc(nom(s.est))}" value="${esc(y.hecho || '')}">`}</td></tr>`; }).join('')}</tbody></table></div><p class="fila" style="margin-top:14px"><button class="fuerte">Guardar respuesta</button><span id="suma" class="suave"></span></p></form>` : '<p>Este equipo no tiene integrantes.</p>'}
 <p class="suave">Si usás un formulario en línea, reuní las respuestas en la planilla y traela desde <a href="#/cargar/archivos">Archivos</a>.</p></section>`;
 }
 
-const cArchivos = () => `<section><h2>Traer la planilla</h2><p>Descargá la hoja «Semáforos de proyectos» como Microsoft Excel (.xlsx) y elegila acá. Reemplaza los datos del curso y conserva las notas que ya decidiste.</p><button class="fuerte" data-a="elegir-xlsx">Elegir planilla</button></section>
-<section><h2>Respaldo</h2><p>Guardá uno por semana. Sirve para pasar el curso a otro dispositivo.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button data-a="elegir-json">Abrir un respaldo</button></p></section>`;
+const cArchivos = () => `<section><h2>Traer la planilla</h2><p>Descargá la hoja «Semáforos de proyectos» como Microsoft Excel (.xlsx) y elegila acá. Reemplaza los datos del curso. Conserva los nombres, los DNI y las notas decididas si coinciden el código, el equipo y el usuario de GitHub.</p><p class="suave">La planilla une los datos por código. Si es solo tuya, podés agregar en «Estudiantes» las columnas apellido, nombre y dni. No las agregues en una planilla compartida.</p><button class="fuerte" data-a="elegir-xlsx">Elegir planilla</button></section>
+<section><h2>Respaldo</h2><p>Guardá uno por semana. Sirve para pasar el curso a otro dispositivo. Incluye nombres, DNI y notas: no lo compartas ni lo subas a un sitio público.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button data-a="elegir-json">Abrir un respaldo</button></p></section>`;
 const sinEquipos = () => '<section><p>Primero cargá los equipos y sus integrantes.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a></section>';
 const noEsta = q => `<h1>No encontramos ${q}</h1><p style="margin-top:12px"><a href="#/semana">Volver a la semana</a></p>`;
 
@@ -184,7 +195,7 @@ const pAjustes = () => `<h1>Ajustes</h1><p style="margin-top:12px">Los valores i
 ${CAMPOS.map(([t, c]) => `<section><h2>${t}</h2><div class="campos">${c.map(([k, n, , , q]) => `<label>${n}<input data-c="param" data-v="${k}" ${k === 'lunes' ? 'type="date"' : 'inputmode="decimal"'} value="${k === 'lunes' ? esc(d.param.lunes) : String(q ? Math.round(d.param[k] * 1000) / 10 : d.param[k]).replace('.', ',')}"></label>`).join('')}</div></section>`).join('')}
 <section><h2>Instalar</h2>${instalar ? '<button class="fuerte" data-a="instalar">Instalar en este dispositivo</button>' : `<p>${matchMedia('(display-mode: standalone)').matches ? 'Ya la estás usando instalada.' : 'En Android o en la computadora, usá «Instalar aplicación» en el menú del navegador. En iPhone, «Compartir» y después «Agregar a inicio».'}</p>`}</section>
 <section><h2>Cómo se calcula</h2><p>El semáforo compara los aportes acumulados con la meta. La nota individual es la grupal multiplicada por un factor de 0,40 a 1,05, que surge de pares, contribución, esfuerzo y liderazgo. Si falta un dato, el resultado queda pendiente.</p><p>Está pensada para cursos donde todas las personas programan. Los commits indican actividad, no calidad: por eso la decisión y su fundamento quedan a tu cargo.</p></section>
-<section><h2>Datos</h2><p>Están solo en este dispositivo. Si borrás los datos del navegador, se pierden.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button class="peligro" data-a="borrar-todo">Borrar todo</button></p></section>`;
+<section><h2>Datos</h2><p>Están solo en este dispositivo e incluyen nombres y DNI. Si borrás los datos del navegador, se pierden.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button class="peligro" data-a="borrar-todo">Borrar todo</button></p></section>`;
 const avisosPesos = () => controlar(d).filter(x => /pesos/.test(x)).map(x => `<b>${esc(x)}</b>`).join(' ');
 
 /* ---------- Dibujo ---------- */
@@ -219,7 +230,13 @@ function archivo(tipo) {
     try {
       if (tipo === 'json') return reemplazar(validar(JSON.parse(await f.text())), 'Respaldo abierto.');
       const n = await importarPlanilla(await f.arrayBuffer());
-      if (d && !d.ejemplo) n.decisiones = Object.fromEntries(Object.entries(d.decisiones).filter(([k]) => n.estudiantes.some(s => s.est === k)));
+      if (d && !d.ejemplo) for (const s of n.estudiantes) {
+        const v = d.estudiantes.find(x => x.est === s.est);
+        // Un código repetido en otro curso no alcanza: también tienen que coincidir equipo, usuario y DNI
+        if (!v || v.equipo !== s.equipo || v.usuario.toLowerCase() !== s.usuario.toLowerCase() || (s.dni && v.dni && s.dni !== v.dni)) continue;
+        for (const k of ['apellido', 'nombre', 'dni']) s[k] ||= v[k];
+        if (d.decisiones[s.est]) n.decisiones[s.est] = d.decisiones[s.est];
+      }
       const a = controlar(n);
       reemplazar(n, `Planilla cargada: ${n.proyectos.length} equipos y ${n.estudiantes.length} estudiantes.${a.length ? ' Hay datos para corregir en Cargar, Equipos.' : ''}`);
     } catch (e) { avisar('No se pudo abrir. ' + (e instanceof SyntaxError ? 'El archivo no es un respaldo válido' : e.message) + '. No se cambió nada.'); }
@@ -233,19 +250,19 @@ const acciones = {
   'elegir-xlsx': () => archivo('xlsx'), 'elegir-json': () => archivo('json'),
   sem(v) { ver = limita(ver + Number(v), d.param.ini, d.param.ini + SEMANAS - 1); pintar(); (vista.querySelector(`[data-a=sem][data-v="${v}"]:not(:disabled)`) || vista.querySelector('[data-a=sem]:not(:disabled)'))?.focus(); },
   fijar() { d.param.act = ver; salvar(); pintar(); avisar(`La semana actual es la ${ver}.`); },
-  'ia-equipo': v => copiar(pedidoGrupal(fichaEquipo(calcular(d, ver).equipos[v]))),
-  'ia-persona': v => copiar(pedidoIndividual(fichaPersona(calcular(d, ver).estudiantes[v]))),
+  'ia-equipo': v => copiar(pedidoGrupal(sinNombres(fichaEquipo(calcular(d, ver).equipos[v])))),
+  'ia-persona': v => copiar(pedidoIndividual(sinNombres(fichaPersona(calcular(d, ver).estudiantes[v])))),
   'copiar-msj': () => copiar($('#msj').value),
   correo() { location.href = 'mailto:?subject=' + encodeURIComponent('Tu proyecto') + '&body=' + encodeURIComponent($('#msj').value); },
   'quitar-dec'(v) { const x = d.decisiones[v]; delete d.decisiones[v]; salvar(); pintar(); avisar('Decisión quitada.', 'Deshacer', () => { d.decisiones[v] = x; salvar(); pintar(); }); },
-  'borrar-est'(v) { quitar(`${v} salió del equipo.`, x => x.est !== v && x.evaluado !== v && x.evaluador !== v, () => { for (const e of d.proyectos) if (e.lider === v) e.lider = ''; delete d.decisiones[v]; }); },
+  'borrar-est'(v) { quitar(`${nom(v)} salió del equipo.`, x => x.est !== v && x.evaluado !== v && x.evaluador !== v, () => { for (const e of d.proyectos) if (e.lider === v) e.lider = ''; delete d.decisiones[v]; }); },
   'borrar-eq'(v) { const m = new Set(d.estudiantes.filter(s => s.equipo === v).map(s => s.est)); quitar(`Se borró el equipo ${v}.`, x => x.equipo !== v && !m.has(x.est) && !m.has(x.evaluado) && !m.has(x.evaluador), () => m.forEach(k => delete d.decisiones[k])); },
-  respaldo() { descargar(`semaforos-respaldo-${hoy()}.json`, JSON.stringify(d), 'application/json'); },
+  respaldo() { descargar(`semaforos-respaldo-${hoy()}.json`, JSON.stringify(d), 'application/json'); avisar('El respaldo incluye nombres, DNI y notas. Guardalo en un lugar privado.'); },
   'borrar-todo'() { if (!confirm('¿Borrar todos los datos de este dispositivo? Conviene descargar antes un respaldo.')) return; const x = d; olvidar(); d = null; location.hash = ''; pintar(); avisar('Se borraron los datos.', 'Deshacer', () => { d = x; ver = d.param.act; salvar(); pintar(); }); },
   async instalar() { instalar?.prompt(); await instalar?.userChoice; instalar = null; pintar(); },
   csv() {
-    const r = calcular(d, ver), f = [['equipo', 'codigo', 'nota_grupal_sugerida', 'factor', 'nota_individual_sugerida', 'nota_decidida', 'fundamento', 'para_revisar', 'datos_hasta_semana', 'fecha_decision']];
-    for (const x of Object.values(r.estudiantes)) { const k = d.decisiones[x.est]; f.push([x.equipo, x.est, x.notaGrupal, x.factor, x.sugerida, k?.nota, k?.fundamento, x.revisar, ver, k?.fecha]); }
+    const r = calcular(d, ver), f = [['equipo', 'apellido', 'nombre', 'dni', 'codigo', 'nota_grupal_sugerida', 'factor', 'nota_individual_sugerida', 'nota_decidida', 'fundamento', 'para_revisar', 'datos_hasta_semana', 'fecha_decision']];
+    for (const x of Object.values(r.estudiantes).sort((a, b) => a.equipo.localeCompare(b.equipo) || porNombre(a, b))) { const k = d.decisiones[x.est], s = ficha(x.est); f.push([x.equipo, s.apellido, s.nombre, s.dni, x.est, x.notaGrupal, x.factor, x.sugerida, k?.nota, k?.fundamento, x.revisar, ver, k?.fecha]); }
     descargar(`notas-semana-${ver}.csv`, csv(f), 'text/csv');
   },
   traer,
@@ -295,7 +312,13 @@ vista.addEventListener('change', e => {
     const q = calcular(d, ver).equipos[t.form.dataset.v]; $('#ng').textContent = nf(q.nota); $('#ng-t').textContent = faltaGrupal(q); return;
   }
   if (!c) return;
-  if (c === 'usuario') d.estudiantes.find(s => s.est === v).usuario = t.value.trim().replace(/^@/, '');
+  if (c === 'usuario') ficha(v).usuario = t.value.trim().replace(/^@/, '');
+  if (c === 'apellido' || c === 'nombre') ficha(v)[c] = t.value.trim();
+  if (c === 'dni') {
+    const k = limpiarDni(t.value), otro = k && d.estudiantes.find(s => s.dni === k && s.est !== v);
+    if (otro) { avisar(`Ese DNI ya es de ${nom(otro.est)}.`); t.value = verDni(ficha(v).dni); return; }
+    ficha(v).dni = k; t.value = verDni(k);
+  }
   if (c === 'param') {
     const def = CAMPOS.flatMap(x => x[1]).find(x => x[0] === v);
     if (v === 'lunes') {
@@ -345,39 +368,66 @@ function sumar() {
 }
 vista.addEventListener('input', e => { if (e.target.name === 'esfuerzo') sumar(); });
 
-const persona = (linea, equipo) => { const [est, usuario = ''] = linea.split(/[,;\t]/).map(x => x.trim()); return est ? { est, equipo, usuario: usuario.replace(/^@/, ''), rol: 'Desarrollo' } : null; };
+/** Convierte las líneas en estudiantes nuevos. Devuelve un texto si hay algo para corregir. */
+function personas(texto, equipo) {
+  const cod = new Set(d.estudiantes.map(s => s.est)), docs = new Map(d.estudiantes.filter(s => s.dni).map(s => [s.dni, nom(s.est)])), g = [];
+  let i = 1;
+  for (const l of texto.split('\n')) {
+    const p = leerPersona(l);
+    if (!p) continue;
+    if (!p.apellido || !p.nombre) return `Falta el apellido o el nombre en «${l.trim()}».`;
+    if (p.dni && docs.has(p.dni)) return `El DNI ${verDni(p.dni)} está repetido: ya es de ${docs.get(p.dni)}.`;
+    if (p.est && cod.has(p.est)) return `El código ${p.est} ya existe.`;
+    while (!p.est) { if (!cod.has('E' + i)) p.est = 'E' + i; i++; }
+    cod.add(p.est); if (p.dni) docs.set(p.dni, `${p.apellido}, ${p.nombre}`);
+    g.push({ ...p, equipo, rol: 'Desarrollo' });
+  }
+  return g;
+}
 vista.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, t = f.dataset.f, v = f.dataset.v, x = Object.fromEntries(new FormData(f));
   if (t === 'equipo') {
-    const equipo = x.equipo.trim(), g = x.gente.split('\n').map(l => persona(l, equipo)).filter(Boolean), cods = g.map(y => y.est);
+    const equipo = x.equipo.trim(), g = personas(x.gente, equipo);
     if (!equipo) return;
     if (d.proyectos.some(y => y.equipo.toLowerCase() === equipo.toLowerCase())) return avisar('Ya hay un equipo con ese nombre.');
-    const rep = cods.find((c, i) => cods.indexOf(c) !== i || d.estudiantes.some(s => s.est === c));
-    if (rep) return avisar(`El código ${rep} está repetido.`);
+    if (typeof g === 'string') return avisar(g);
     if (g[0]) g[0].rol = 'Líder';
-    d.proyectos.push({ equipo, comision: '', proyecto: x.proyecto.trim(), repo: limpiarRepo(x.repo), tablero: '', diseno: '', produccion: '', lider: cods[0] || '', tecnica: null, gestion: null, reflexion: null, defensa: null });
+    d.proyectos.push({ equipo, comision: '', proyecto: x.proyecto.trim(), repo: limpiarRepo(x.repo), tablero: '', diseno: '', produccion: '', lider: g[0]?.est || '', tecnica: null, gestion: null, reflexion: null, defensa: null });
     d.estudiantes.push(...g); d.ejemplo = false; salvar(); pintar('[name=equipo]'); avisar(`Se agregó ${equipo}.`);
   }
   if (t === 'sumar') {
-    const s = persona(x.linea, v);
+    const g = personas(x.linea, v), s = g[0];
+    if (typeof g === 'string') return avisar(g);
     if (!s) return;
-    if (d.estudiantes.some(y => y.est === s.est)) return avisar(`El código ${s.est} ya existe.`);
     d.estudiantes.push(s); const p = d.proyectos.find(y => y.equipo === v); if (!p.lider) { p.lider = s.est; s.rol = 'Líder'; }
-    salvar(); pintar(); [...vista.querySelectorAll('[data-f=sumar]')].find(y => y.dataset.v === v).closest('details').open = true; avisar(`Se sumó ${s.est}.`);
+    salvar(); pintar(); [...vista.querySelectorAll('[data-f=sumar]')].find(y => y.dataset.v === v).closest('details').open = true; avisar(`Se sumó ${nom(s.est)}.`);
+  }
+  if (t === 'nombres') {
+    const cod = new Set(d.estudiantes.map(s => s.est)), copia = structuredClone(d.estudiantes);
+    let hechos = 0;
+    for (const l of x.lista.split('\n')) {
+      const p = leerPersona(l, cod), s = p && copia.find(y => y.est === p.est);
+      if (!p) continue;
+      if (!s) return avisar(`No encuentro el código de «${l.trim()}». No se cambió nada.`);
+      if (p.dni && copia.some(y => y.dni === p.dni && y.est !== s.est)) return avisar(`El DNI ${verDni(p.dni)} está repetido. No se cambió nada.`);
+      for (const k of ['apellido', 'nombre', 'dni', 'usuario']) if (p[k]) s[k] = p[k];
+      hechos++;
+    }
+    d.estudiantes = copia; salvar(); pintar(); avisar(hechos === 1 ? 'Se completó 1 estudiante.' : `Se completaron ${hechos} estudiantes.`);
   }
   if (t === 'pares') {
     const total = sumar(), con = [...f.querySelectorAll('tr[data-p]')].map(r => { const o = { evaluador: evSel, evaluado: r.dataset.p, hecho: '' }; for (const i of r.querySelectorAll('input')) o[i.name] = i.name === 'hecho' ? i.value.trim() : leerNum(i.value); return o; });
     if (con.some(o => o.evaluado !== evSel && ['cumplimiento', 'calidad', 'comunicacion', 'ayuda', 'esfuerzo'].some(k => o[k] === null))) return avisar('Falta completar algún puntaje.');
     if (total !== 100) return avisar(`El esfuerzo suma ${total}. Tiene que sumar 100.`);
     d.eval360 = d.eval360.filter(y => y.evaluador !== evSel).concat(con.map(o => ({ cumplimiento: null, calidad: null, comunicacion: null, ayuda: null, ...o })));
-    salvar(); avisar(`Respuesta de ${evSel} guardada.`);
+    salvar(); avisar(`Respuesta de ${nom(evSel)} guardada.`);
   }
   if (t === 'decision') {
     const k = calcular(d, ver).estudiantes[v], nota = leerNum(x.nota), fu = x.fundamento.trim();
     if (nota === null || nota < 0 || nota > 10) return avisar('Escribí una nota de 0 a 10.');
     if (!fu && (k.sugerida === null || Math.abs(nota - k.sugerida) >= 0.005 && Math.abs(nota - Math.round(k.sugerida * 100) / 100) >= 0.005)) return avisar('La nota es distinta de la sugerida. Escribí el fundamento.');
-    d.decisiones[v] = { nota, fundamento: fu, sugerida: k.sugerida, corte: ver, fecha: hoy() }; salvar(); pintar(); avisar(`Decisión registrada para ${v}.`);
+    d.decisiones[v] = { nota, fundamento: fu, sugerida: k.sugerida, corte: ver, fecha: hoy() }; salvar(); pintar(); avisar(`Decisión registrada para ${nom(v)}.`);
   }
 });
 

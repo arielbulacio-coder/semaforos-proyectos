@@ -16,6 +16,23 @@ const s = v => (v === null || v === undefined ? '' : String(v).trim());
 const n = v => { if (v === '' || v === null || v === undefined) return null; const x = Number(String(v).replace(',', '.')); return Number.isFinite(x) ? x : null; };
 const si = v => /^(s|true|1)/i.test(s(v));
 
+/** DNI o pasaporte sin puntos ni espacios. */
+export const limpiarDni = v => s(v).replace(/[^0-9a-z]/gi, '').toUpperCase();
+
+/**
+ * Lee una línea copiada de una lista: Apellido, Nombre, DNI, usuario de GitHub.
+ * Puede empezar con el código si ya existe o si el DNI está en la cuarta posición.
+ */
+export function leerPersona(linea, codigos = new Set()) {
+  let t = linea.split(/[,;\t]/).map(x => x.trim());
+  if (!t.some(Boolean)) return null;
+  const doc = x => /^\d[\d. ]{5,}$/.test(x || '');
+  let est = '';
+  if (codigos.has(t[0]) || (!doc(t[2]) && doc(t[3]))) { est = t[0]; t = t.slice(1); }
+  const [apellido = '', nombre = '', dni = '', usuario = ''] = t;
+  return { est, apellido, nombre, dni: limpiarDni(dni), usuario: usuario.replace(/^@/, '') };
+}
+
 /** Acepta solo la estructura esperada: descarta campos desconocidos y corrige tipos. */
 export function validar(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.proyectos) || !Array.isArray(o.estudiantes)) throw new Error('El archivo no es un respaldo de esta aplicación');
@@ -23,7 +40,7 @@ export function validar(o) {
   d.ejemplo = !!o.ejemplo;
   for (const k of Object.keys(PARAMETROS)) d.param[k] = k === 'lunes' ? (/^\d{4}-\d\d-\d\d$/.test(o.param?.lunes) ? o.param.lunes : '') : n(o.param?.[k]) ?? PARAMETROS[k];
   d.proyectos = l('proyectos').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), comision: s(x.comision), proyecto: s(x.proyecto), repo: s(x.repo), tablero: s(x.tablero), diseno: s(x.diseno), produccion: s(x.produccion), lider: s(x.lider), tecnica: n(x.tecnica), gestion: n(x.gestion), reflexion: n(x.reflexion), defensa: n(x.defensa) }));
-  d.estudiantes = l('estudiantes').filter(x => s(x.est)).map(x => ({ est: s(x.est), equipo: s(x.equipo), usuario: s(x.usuario), rol: s(x.rol) }));
+  d.estudiantes = l('estudiantes').filter(x => s(x.est)).map(x => ({ est: s(x.est), equipo: s(x.equipo), usuario: s(x.usuario), rol: s(x.rol), apellido: s(x.apellido), nombre: s(x.nombre), dni: limpiarDni(x.dni) }));
   d.semanal = l('semanal').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), hice: s(x.hice), enlace: s(x.enlace), bloqueo: !!x.bloqueo, detalle: s(x.detalle), ia: s(x.ia), proximo: s(x.proximo) }));
   d.github = l('github').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), commits: n(x.commits) ?? 0, pr: n(x.pr) ?? 0, acceso: !!x.acceso }));
   d.liderazgo = l('liderazgo').filter(x => s(x.evaluado)).map(x => ({ semana: n(x.semana), evaluador: s(x.evaluador), evaluado: s(x.evaluado), puntaje: n(x.puntaje), hecho: s(x.hecho) }));
@@ -44,7 +61,9 @@ export async function importarPlanilla(buf) {
   ['ini', 'act', 'lunes', 'mc', 'mp', 'wc', 'wp', 'uv', 'ur', 'lb', 'pP', 'pG', 'pE', 'pL', 'me', 'nv', 'na', 'fe', 'dr'].forEach((k, i) => { o.param[k] = v[i]; });
   o.param.lunes = typeof v[2] === 'number' ? new Date(Date.UTC(1899, 11, 30) + v[2] * 864e5).toISOString().slice(0, 10) : '';
   o.proyectos = f('Proyectos').map(r => ({ equipo: r[0], comision: r[1], proyecto: r[2], repo: r[3], tablero: r[4], diseno: r[5], produccion: r[6], lider: r[7], tecnica: r[8], gestion: r[9], reflexion: r[10], defensa: r[11] }));
-  o.estudiantes = f('Estudiantes').map(r => ({ est: r[0], equipo: r[1], usuario: r[2], rol: r[3] }));
+  // Columnas optativas en Estudiantes: apellido, nombre y dni
+  const col = Object.fromEntries((h.Estudiantes[0] || []).map((t, i) => [s(t).toLowerCase(), i]));
+  o.estudiantes = f('Estudiantes').map(r => ({ est: r[0], equipo: r[1], usuario: r[2], rol: r[3], apellido: r[col.apellido], nombre: r[col.nombre], dni: r[col.dni] }));
   o.semanal = f('Semanal').map(r => ({ semana: r[1], est: r[2], hice: r[3], enlace: r[4], bloqueo: si(r[5]), detalle: r[6], ia: r[7], proximo: r[8] }));
   o.github = f('GitHub').map(r => ({ semana: r[0], est: r[1], commits: r[2], pr: r[3], acceso: si(r[4]) }));
   o.liderazgo = f('Liderazgo').map(r => ({ semana: r[1], evaluador: r[2], evaluado: r[3], puntaje: r[4], hecho: r[5] }));

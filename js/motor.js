@@ -134,6 +134,7 @@ export function calcular(d, corte = d.param.act) {
 /** Avisos sobre datos mal cargados. */
 export function controlar(d) {
   const cod = new Set(d.estudiantes.map(s => s.est)), eqs = new Set(d.proyectos.map(e => e.equipo)), p = d.param, a = [];
+  const quien = s => (s.apellido || s.nombre ? [s.apellido, s.nombre].filter(Boolean).join(' ') : s.est);
   const faltan = (lista, campo, donde) => {
     const f = [...new Set(lista.map(x => x[campo]).filter(x => x && !cod.has(x)))];
     if (f.length) a.push(`${donde}: hay códigos que no están en la lista de estudiantes (${f.slice(0, 5).join(', ')}${f.length > 5 ? '…' : ''}).`);
@@ -141,10 +142,13 @@ export function controlar(d) {
   faltan(d.semanal, 'est', 'Informes'); faltan(d.github, 'est', 'Aportes');
   faltan(d.liderazgo, 'evaluado', 'Liderazgo'); faltan(d.eval360, 'evaluado', 'Evaluación 360');
   const lista = (x, t) => { if (x.length) a.push(`${t}: ${x.slice(0, 6).join(', ')}${x.length > 6 ? '…' : ''}.`); };
-  lista(d.estudiantes.filter(s => !eqs.has(s.equipo)).map(s => s.est), 'Estudiantes sin un equipo válido');
+  lista(d.estudiantes.filter(s => !eqs.has(s.equipo)).map(quien), 'Estudiantes sin un equipo válido');
   lista(d.proyectos.filter(e => !cod.has(e.lider)).map(e => e.equipo), 'Equipos sin líder');
   lista(d.proyectos.filter(e => !e.repo).map(e => e.equipo), 'Equipos sin repositorio');
-  lista(d.estudiantes.filter(s => !s.usuario).map(s => s.est), 'Estudiantes sin usuario de GitHub');
+  lista(d.estudiantes.filter(s => !s.usuario).map(quien), 'Estudiantes sin usuario de GitHub');
+  lista(d.estudiantes.filter(s => !s.apellido || !s.nombre).map(s => s.est), 'Estudiantes sin apellido o nombre');
+  lista(d.estudiantes.filter(s => !s.dni).map(quien), 'Estudiantes sin DNI');
+  lista(d.estudiantes.filter((s, i) => s.dni && d.estudiantes.findIndex(x => x.dni === s.dni) !== i).map(quien), 'DNI repetido');
   if (Math.abs(p.pP + p.pG + p.pE + p.pL - 1) > 1e-4) a.push('Los cuatro pesos de la nota individual no suman 100 %.');
   if (Math.abs(p.wc + p.wp - 1) > 1e-4) a.push('Los pesos de commits y PR no suman 100 %.');
   return a;
