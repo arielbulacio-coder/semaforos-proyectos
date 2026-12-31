@@ -16,6 +16,20 @@ Funciona en el celular y en la computadora, se puede instalar y sirve sin conexi
 - **Archivos:** trae la planilla «Semáforos de proyectos» (`.xlsx`) y guarda respaldos.
 - **IA, optativa:** copia una ficha con códigos, sin nombres ni DNI, y un pedido listo para pegar en el asistente que uses. La versión web no envía nada a ninguna IA.
 
+## Demo
+
+La [aplicación publicada](https://arielbulacio-coder.github.io/semaforos-proyectos/) trae dos cursos inventados, Aplicaciones Móviles y Diseño Web Full Stack, con casos distintos: un equipo al día, uno con el trabajo concentrado, uno que se frena, un abandono y uno atrasado. Los cambios no se guardan. Enlaces directos: [`#/demo/moviles`](https://arielbulacio-coder.github.io/semaforos-proyectos/#/demo/moviles) y [`#/demo/web`](https://arielbulacio-coder.github.io/semaforos-proyectos/#/demo/web).
+
+## Conectarla con los datos reales
+
+La pantalla de inicio puede tener un acceso a cada curso. El panel se abre en Google, con tu cuenta, y lee y guarda en tu planilla privada. La aplicación solo recuerda el enlace, en tu dispositivo: no recibe nombres, DNI ni notas.
+
+1. En la planilla del curso, entrá a **Extensiones › Apps Script › Implementar › Nueva implementación › Aplicación web**, con «Ejecutar como: yo» y «Quién tiene acceso: solo yo».
+2. Copiá la dirección que termina en `/exec`.
+3. En la aplicación, elegí **Conectar un curso** y pegala.
+
+Si cambiás el código del script, publicá una versión nueva desde **Implementar › Gestionar implementaciones** para que la dirección la use. Si el panel no abre, usá un perfil de Chrome donde solo esté tu cuenta de Google.
+
 ## Dos formas de usarla
 
 - **Dentro de Google (recomendada para trabajar en línea).** Una planilla privada tuya reúne todo: lee tu planilla unificada de proyectos, recibe los formularios y abre el panel. No hay que descargar ni subir archivos.
@@ -75,7 +89,7 @@ El tope es de 1,50 para el equipo y 1,50 para cada estudiante. El descuento del 
 
 **Claude, optativo.** Con una clave de la API, Claude redacta el comentario de cada equipo y de cada persona. Recibe códigos, aportes y los textos del avance semanal, de los que se quitan nombres, DNI, correos y usuarios del curso. Un control descarta los textos que mencionan notas, a otra persona o un número que no está en los datos. Los controles reducen errores, no los eliminan. Sin clave, o si Claude no responde, el informe sale solo con los datos. El uso de la API se paga aparte: poné un límite de gasto.
 
-**En el celular.** En Apps Script, elegí **Implementar › Nueva implementación › Aplicación web**, con «Ejecutar como: yo» y «Quién tiene acceso: solo yo».
+**En el celular.** Conectá el curso como se explica arriba y abrilo desde la aplicación.
 
 ## Publicar la versión web
 
@@ -92,7 +106,7 @@ No hay que compilar nada ni instalar dependencias.
 - En la versión web los datos no están cifrados: usá un dispositivo propio, con clave, y seguí las normas de protección de datos de tu institución.
 - El respaldo y el archivo de notas incluyen nombres, DNI y notas. Guardalos en un lugar privado.
 - En la versión web, la clave de GitHub se usa mientras la aplicación está abierta y no se guarda. En la de Google, las claves quedan en las propiedades del script: las puede ver quien edite la planilla o el script.
-- **No subas respaldos ni planillas con datos reales a este repositorio.** El único archivo de datos incluido, `datos/ejemplo.json`, es ficticio: los nombres son inventados y los DNI van del 1 al 23.
+- **No subas respaldos ni planillas con datos reales a este repositorio.** Los nombres, DNI y correos de la demo y de `datos/ejemplo.json`, que se usa en las pruebas, son inventados.
 
 ## Cómo se calcula
 
@@ -123,6 +137,8 @@ Las metas, los umbrales y los pesos se cambian en **Ajustes**. Son valores de ej
 | `js/scrum.js` | Scrum, entregas, reparto y armado de informes |
 | `js/app.js` | Pantallas y acciones |
 | `js/tablas.js` | Pestañas, validación y conversión de datos |
+| `js/demo.js` | Cursos inventados de la demo |
+| `js/cursos.js` | Enlaces a los paneles de Google |
 | `js/datos.js` | Guardado, importación y respaldos |
 | `js/unificada.js` | Lector de la planilla unificada |
 | `js/nube.js` | Conexión del panel con la planilla de Google |
