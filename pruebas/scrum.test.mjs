@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { vacio, calcular } from '../js/motor.js';
 import { validar } from '../js/tablas.js';
-import { analizar, datosFaltantes, seFreno, sprintDe, hayTraba, sinNombres, datosInforme, textoSeguro, armarCorreo, ENTREGAS } from '../js/scrum.js';
+import { analizar, evaluar, faltas, datosFaltantes, seFreno, sprintDe, hayTraba, sinNombres, datosInforme, textoSeguro, armarCorreo, ENTREGAS } from '../js/scrum.js';
 
 const curso = () => validar({ ...vacio(), param: { ini: 4, act: 5 }, entregas: ENTREGAS.map(([entrega, semana]) => ({ entrega, semana })),
   proyectos: [{ equipo: 'C2-1', lider: 'E1', po: 'E2', repo: 'o/r', tablero: 'https://example.com/t' }],
@@ -51,4 +51,25 @@ test('Tamaño del equipo, bajas y personas sin actividad', () => {
   d.github.filter(x => x.est === 'E4').forEach(x => { x.acceso = false; }); assert.deepEqual(analizar(d)['C2-1'].inactivos, []);
   d.estudiantes[3].rol = 'Baja'; const a = analizar(d)['C2-1'];
   assert.equal(a.scrum.puntos, 1); assert.ok(!a.entregas.vencidas.includes('Equipo Scrum completo')); assert.equal(calcular(d).equipos['C2-1'].integrantes.length, 3);
+});
+test('Descuentos: tolerancia, atraso, faltantes, topes y justificaciones', () => {
+  const d = curso(); d.proyectos[0] = { ...d.proyectos[0], tecnica: 4, gestion: 2, reflexion: 0.5, defensa: 1 };
+  const base = evaluar(d).equipos['C2-1'].nota;
+  assert.equal(base, calcular(d).equipos['C2-1'].nota, 'apagado no cambia nada');
+  d.param.pz = 1;
+  d.presentadas.push({ equipo: 'C2-1', entrega: 'Requerimientos', enlace: 'https://example.com/r', semana: 7, estado: 'Abre' });
+  d.semanal = d.semanal.filter(x => x.est !== 'E3'); d.liderazgo = d.liderazgo.filter(x => x.semana !== 5);
+  d.eval360 = [{ evaluador: 'E1', evaluado: 'E2' }];
+  let f = faltas(d);
+  assert.deepEqual(f.equipos['C2-1'].lista.map(x => [x.que, x.puntos]), [['Requerimientos', 0.2], ['Prototipos', 0.5]]);
+  assert.deepEqual(f.personas.E3.lista.map(x => x.puntos), [0, 0.1, 0.5]);
+  assert.deepEqual(f.personas.E1.lista.map(x => x.que), ['Planilla del Scrum Master de la semana 5']);
+  assert.ok(Math.abs(evaluar(d).equipos['C2-1'].nota - (base - 0.7)) < 1e-9);
+  d.justificadas = [{ quien: 'C2-1', que: 'Prototipos' }, { quien: 'E3', que: 'Avance de la semana 4' }];
+  f = faltas(d); assert.ok(Math.abs(f.equipos['C2-1'].total - 0.2) < 1e-9); assert.ok(Math.abs(f.personas.E3.total - 0.5) < 1e-9, String(f.personas.E3.total));
+  d.param.zg = 0.1; assert.equal(faltas(d).equipos['C2-1'].total, 0.1);
+  d.estudiantes[0].rol = 'Baja'; assert.ok(!faltas(d).equipos['C2-1'].lista.some(x => x.que === 'Equipo Scrum completo'));
+  const c = armarCorreo(d, datosInforme(d, calcular(d), analizar(d), 'C2-1', 5), 'E3', null, [], { propias: faltas(d).personas.E3, equipo: faltas(d).equipos['C2-1'] }).texto;
+  assert.ok(c.includes('Evaluación 360 final: sin responder') && !c.includes('Prototipos: sin') && !/nota/i.test(c), c);
+  assert.ok(!armarCorreo(d, datosInforme(d, calcular(d), analizar(d), 'C2-1', 5), 'E2', null, [], { propias: { lista: [] }, equipo: { lista: [] } }).texto.includes('INCUMPLIMIENTOS'));
 });

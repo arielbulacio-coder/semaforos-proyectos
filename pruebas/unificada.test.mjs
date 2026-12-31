@@ -41,7 +41,7 @@ test('Las tablas van y vuelven sin perder datos', () => {
   d.semanal.push({ semana: 4, est: 'E1', hice: 'x', enlace: '', bloqueo: true, detalle: 'y', ia: '', proximo: '' });
   d.decisiones.E1 = { nota: 8, fundamento: 'z', sugerida: null, corte: 4, fecha: '2027-04-01' };
   const t = aTablas(d), h = Object.fromEntries(Object.entries(t).map(([k, f]) => [k, [k === 'Parametros' ? ['parametro', 'valor'] : HOJAS[k].col, ...f]]));
-  assert.deepEqual(desdeTablas(h), d); assert.equal(t.Parametros.length, ETIQUETAS.length);
+  assert.deepEqual(desdeTablas(h), d); assert.equal(t.Parametros.length, ETIQUETAS.length + 10);
   assert.deepEqual(diferencias(t, aTablas(d)), {});
   const antes = structuredClone(t); d.estudiantes.pop(); d.semanal[0].hice = 'otro';
   const q = diferencias(antes, aTablas(d));
