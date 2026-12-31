@@ -11,7 +11,7 @@ export const PARAMETROS = {
 
 export const vacio = () => ({
   version: 1, ejemplo: false, param: { ...PARAMETROS }, proyectos: [], estudiantes: [],
-  semanal: [], github: [], liderazgo: [], eval360: [], decisiones: {},
+  semanal: [], github: [], liderazgo: [], eval360: [], entregas: [], presentadas: [], sprints: [], decisiones: {},
 });
 
 const num = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -111,8 +111,8 @@ export function calcular(d, corte = d.param.act) {
       const r = ev.get(x.est) || [], col = k => prom(r.filter(y => num(y[k])).map(y => y[k]));
       x.contribucion = x.conDatos ? p.wc * g(x.commits, mediaC, p.mc * x.conDatos) + p.wp * g(x.pr, mediaP, p.mp * x.conDatos) : null;
       x.evaluaciones = r.length;
-      const cr = ['cumplimiento', 'calidad', 'comunicacion', 'ayuda'].map(col);
-      x.pares = r.length >= p.me && cr.every(v => v !== null) ? suma(cr) / 4 : null;
+      const cr = ['cumplimiento', 'calidad', 'comunicacion', 'ayuda'].map(col).filter(v => v !== null);
+      x.pares = r.length >= p.me && cr.length >= 3 ? suma(cr) / cr.length : null;
       const es = col('esfuerzo');
       x.esfuerzoPct = es;
       x.esfuerzo = es === null ? null : 1 + 4 * Math.min(1, es / (100 / n));

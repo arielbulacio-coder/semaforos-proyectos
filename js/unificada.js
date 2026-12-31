@@ -79,15 +79,16 @@ export function combinar(d, { equipos, omitidos }) {
   const codigo = () => { while (usados.has('E' + n)) n++; usados.add('E' + n); return 'E' + n; };
   for (const q of equipos) {
     let e = d.proyectos.find(x => x.equipo === q.equipo);
-    if (!e) { d.proyectos.push(e = { equipo: q.equipo, comision: '', proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', tecnica: null, gestion: null, reflexion: null, defensa: null }); r.equipos++; }
+    if (!e) { d.proyectos.push(e = { equipo: q.equipo, comision: '', proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', tecnica: null, gestion: null, reflexion: null, defensa: null, po: '' }); r.equipos++; }
     for (const k of ['comision', 'proyecto', 'repo', 'tablero', 'diseno', 'produccion']) if (q[k]) e[k] = q[k];
     const previos = d.estudiantes.filter(s => s.equipo === q.equipo), vistos = new Set();
     for (const p of q.personas) {
       let s = previos.find(x => !vistos.has(x.est) && misma(x, p));
-      if (!s) { d.estudiantes.push(s = { est: codigo(), equipo: q.equipo, usuario: '', rol: p.rol, apellido: p.apellido, nombre: p.nombre, dni: '', correo: p.correo, revisar: p.revisar }); r.estudiantes++; }
+      if (!s) { d.estudiantes.push(s = { est: codigo(), equipo: q.equipo, usuario: '', rol: p.rol, apellido: p.apellido, nombre: p.nombre, dni: '', correo: p.correo, revisar: p.revisar, comision: q.comision }); r.estudiantes++; }
       else { if (!s.correo) s.correo = p.correo; if (!s.rol) s.rol = p.rol; }
       vistos.add(s.est);
       if (!e.lider && /\bSM\b|scrum/i.test(p.rol)) e.lider = s.est;
+      if (!e.po && /\bPO\b|product owner|project owner|proyect owner/i.test(p.rol)) e.po = s.est;
     }
     const falta = previos.filter(s => !vistos.has(s.est));
     if (falta.length) r.avisos.push(`${q.equipo}: ya no figuran en la planilla unificada ${falta.map(s => `${s.nombre} ${s.apellido}`.trim() || s.est).join(', ')}. No se borraron.`);

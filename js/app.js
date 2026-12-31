@@ -2,6 +2,7 @@ import { calcular, controlar, vacio, SEMANAS } from './motor.js';
 import { abrir, guardar, olvidar, validar, importarPlanilla, leerPersona, limpiarDni, descargar, csv } from './datos.js';
 import { contar, limpiarRepo } from './github.js';
 import { EN_GOOGLE, llamar, observar, pendiente, leerNube, guardarNube, esperarGuardado } from './nube.js';
+import { analizar, sinNombres as quitarNombres, verDni, ENTREGAS } from './scrum.js';
 import { mensaje, pedidoIndividual, pedidoGrupal } from './textos.js';
 
 const $ = s => document.querySelector(s), vista = $('#vista');
@@ -20,14 +21,8 @@ const fecha = w => { if (!d.param.lunes) return ''; const f = new Date(d.param.l
 const dia = f => (f ? f.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : '');
 const ficha = c => d.estudiantes.find(s => s.est === c) || { est: c };
 const nom = c => { const s = ficha(c); return [s.apellido, s.nombre].filter(Boolean).join(', ') || c; };
-const verDni = v => (/^\d{7,8}$/.test(v || '') ? v.replace(/\B(?=(\d{3})+$)/g, '.') : v || '');
 const porNombre = (a, b) => nom(a.est).localeCompare(nom(b.est), 'es');
-/** Quita nombres, DNI y usuarios de un texto antes de llevarlo a un asistente de IA. */
-function sinNombres(t) {
-  for (const s of d.estudiantes) for (const v of [s.dni, verDni(s.dni), [s.nombre, s.apellido].filter(Boolean).join(' '), [s.apellido, s.nombre].filter(Boolean).join(' '), s.usuario, s.apellido, s.nombre, ...`${s.apellido} ${s.nombre}`.split(' ')])
-    if (v && v.length > 2) t = t.replace(new RegExp('(?<![\\p{L}\\d])' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\d])', 'giu'), s.est);
-  return t;
-}
+const sinNombres = t => quitarNombres(d, t);
 const orden = { Rojo: 0, Amarillo: 1, Pendiente: 2, Verde: 3 };
 
 function avisar(texto, boton, accion) {
@@ -80,13 +75,13 @@ const pasos = () => `<div class="pasos"><button data-a="sem" data-v="-1" aria-la
 function pSemana() {
   if (!d.proyectos.length && EN_GOOGLE) return `<h1>Tu planilla está lista</h1><p style="margin-top:12px">Falta traer los equipos.</p><a class="boton fuerte" href="#/cargar/archivos">Traer equipos</a>`;
   if (!d.proyectos.length) return `${franja()}<h1>Tu curso está vacío</h1><p style="margin-top:12px">Empezá por los equipos y sus integrantes. Podés pegar la lista desde una planilla.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a>`;
-  const f0 = filtro(), r = calcular(d, ver), eq = Object.values(r.equipos).filter(deCom), mirar = Object.values(r.estudiantes).filter(x => x.estado !== 'Verde' && deCom(r.equipos[x.equipo] || {})).sort((a, b) => orden[a.estado] - orden[b.estado] || a.equipo.localeCompare(b.equipo) || porNombre(a, b));
-  const f = fecha(ver), act = d.param.act;
+  const f0 = filtro(), r = calcular(d, ver), eq = Object.values(r.equipos).filter(deCom), mirar = Object.values(r.estudiantes).filter(x => x.estado !== 'Verde' && x.equipo && deCom(r.equipos[x.equipo] || {})).sort((a, b) => orden[a.estado] - orden[b.estado] || a.equipo.localeCompare(b.equipo) || porNombre(a, b));
+  const f = fecha(ver), act = d.param.act, a = conScrum() ? analizar(d, ver) : {};
   return `${franja()}<div class="cab"><div><h1>Semana ${ver}</h1><p class="suave" style="margin:4px 0 0">${f ? 'Desde el lunes ' + dia(f) + '. ' : ''}${ver === act ? 'Es la semana actual del curso.' : `La semana actual es la ${act}.`}</p></div>${f0}${pasos()}
 ${ver !== act ? `<button data-a="fijar">Marcarla como actual</button>` : `<a class="boton" href="#/cargar/semana">Cargar la semana</a>`}</div>
 <section><h2>${mirar.length ? `${mirar.length} ${mirar.length === 1 ? 'persona' : 'personas'} para mirar` : 'Nadie necesita atención especial'}</h2><p class="suave">${mirar.length ? 'El color es un motivo para conversar, no una sanción.' : 'Todo el curso está al día según los datos cargados.'}</p>
 ${mirar.length ? `<ul class="lista">${mirar.map(x => `<li><a href="${ruta('estudiante', x.est)}">${luz(x.estado)}<span><b>${esc(nom(x.est))}</b> <span class="suave">${esc(x.equipo)}</span><br>${esc(x.motivo)}</span><span class="der suave">${x.commits} commits, ${x.pr} PR</span></a></li>`).join('')}</ul>` : ''}</section>
-<section><h2>Equipos</h2><ul class="lista">${eq.map(e => `<li><a href="${ruta('equipo', e.equipo)}">${luz(e.estado)}<span><b>${esc(e.equipo)}</b> <span class="suave">${esc(e.proyecto)}</span><br><span class="luces">${e.integrantes.map(x => luz(x.estado, 'c', nom(x.est) + ': ')).join('')}</span></span><span class="der suave">${e.informes} de ${e.integrantes.length} informes${e.bloqueos ? `<br>${e.bloqueos} con bloqueo` : ''}</span></a></li>`).join('')}</ul></section>`;
+<section><h2>Equipos</h2><ul class="lista">${eq.map(e => `<li><a href="${ruta('equipo', e.equipo)}">${luz(e.estado)}<span><b>${esc(e.equipo)}</b> <span class="suave">${esc(e.proyecto)}</span><br><span class="luces">${e.integrantes.map(x => luz(x.estado, 'c', nom(x.est) + ': ')).join('')}</span></span><span class="der suave">${e.informes} de ${e.integrantes.length} informes${e.bloqueos ? `<br>${e.bloqueos} con bloqueo` : ''}${a[e.equipo] ? `<br>Scrum ${pct(a[e.equipo].scrum.puntos)}${a[e.equipo].frenado ? ', se frenó' : ''}` : ''}</span></a></li>`).join('')}</ul></section>`;
 }
 
 const historia = (m, titulo) => {
@@ -100,14 +95,26 @@ function fichaEquipo(e) {
     ...e.integrantes.map(x => `- ${x.est}: ${x.estado}, ${x.motivo.toLowerCase()}; ${x.commits} commits, ${x.pr} PR aprobados, cumplimiento ${pct(x.cumplimiento)}.`)].join('\n');
 }
 
+const conScrum = () => EN_GOOGLE || d.sprints.length > 0;
+const enlazar = (u, t) => (url(u) ? `<a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t));
+function verScrum(id, m) {
+  const x = analizar(d, ver)[id], s = x.scrum, sp = d.sprints.filter(y => y.equipo === id).sort((a, b) => a.sprint - b.sprint), max = Math.max(1, ...m.map(y => y.commits));
+  const alerta = [x.reparto.concentrado && 'Una persona hizo la mitad o más de los commits.', x.frenado && 'La actividad bajó a menos de la mitad en las últimas dos semanas.', x.reparto.sinCommits.length && `Sin commits vinculados: ${x.reparto.sinCommits.map(nom).join('; ')}.`].filter(Boolean);
+  return `<section><h2>${luz(s.estado, 'c', 'Scrum: ')} Scrum, ${pct(s.puntos)} de cumplimiento</h2><p class="suave">Sprint ${x.sprint || '—'}. ${s.cerrados} ${s.cerrados === 1 ? 'cerrado' : 'cerrados'}.</p>
+${s.faltan.length ? `<details ${s.faltan.length < 6 ? 'open' : ''}><summary>Falta: ${s.faltan.length}</summary><div><ul class="simple">${s.faltan.map(y => `<li>${esc(y)}</li>`).join('')}</ul></div></details>` : '<p>Está todo al día.</p>'}
+${sp.length ? `<div class="desliza"><table><thead><tr><th scope="col">Sprint</th><th scope="col" class="izq">Objetivo</th><th scope="col">Tareas</th><th scope="col" class="izq">Incremento</th><th scope="col" class="izq">Mejora acordada</th></tr></thead><tbody>${sp.map(y => `<tr><td>${y.sprint}</td><td class="izq ancho">${esc(y.objetivo || '—')}</td><td>${y.terminadas ?? '—'} de ${y.comprometidas ?? '—'}</td><td class="izq">${y.incremento ? enlazar(y.incremento, y.aceptado ? 'Aceptado' : 'Sin aceptar') : '—'}</td><td class="izq ancho">${esc(y.mejora || '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>
+<section><h2>Entregas, ${x.entregas.hechas} de ${x.entregas.total}</h2><ul class="lista tareas">${x.entregas.lista.map(y => `<li><span>${enlazar(y.enlace, y.entrega)}<br><span class="suave">Semana ${y.semana}</span></span><b class="${y.vencida ? 'peligro' : ''}">${y.hecha ? 'Hecha' : y.vencida ? 'Vencida' : 'Pendiente'}${/abre|permiso/i.test(y.estado) && y.estado !== 'Abre' ? ': ' + esc(y.estado.toLowerCase()) : ''}</b></li>`).join('')}</ul></section>
+<section><h2>Reparto de los aportes</h2>${alerta.map(y => `<p>${esc(y)}</p>`).join('')}<div class="desliza"><table><thead><tr><th scope="col">Estudiante</th><th scope="col" class="izq">Commits</th><th scope="col">Días con commits</th><th scope="col">PR abiertos</th><th scope="col">PR aprobados</th><th scope="col">Revisiones hechas</th></tr></thead><tbody>${[...m].sort((a, b) => b.commits - a.commits).map(y => { const g = d.github.filter(z => z.est === y.est && z.semana <= ver), t = k => (g.some(z => z[k] !== null) ? g.reduce((a, z) => a + (z[k] || 0), 0) : '—'); return `<tr><td class="quien">${esc(nom(y.est))}</td><td class="izq"><span class="barrita" style="width:${Math.round(y.commits / max * 110)}px"></span> ${y.commits}</td><td>${t('dias')}</td><td>${t('abiertos')}</td><td>${y.pr}</td><td>${t('revisiones')}</td></tr>`; }).join('')}</tbody></table></div></section>`;
+}
 function pEquipo(id) {
   const r = calcular(d, ver), e = r.equipos[id];
   if (!e) return noEsta('ese equipo');
   const links = [['Repositorio', e.repo ? 'https://github.com/' + limpiarRepo(e.repo) : ''], ['Tablero', e.tablero], ['Diseño', e.diseno], ['Aplicación', e.produccion]].filter(x => url(x[1]));
-  return `<a class="volver" href="#/semana">‹ Semana ${ver}</a><div class="cab">${luz(e.estado, 'g')}<div><h1>${esc(id)}</h1><p class="suave" style="margin:4px 0 0">${esc(e.proyecto)}${e.comision ? ' · ' + esc(e.comision) : ''} · Lidera ${esc(e.lider ? nom(e.lider) : 'nadie todavía')}</p></div>${pasos()}</div>
+  return `<a class="volver" href="#/semana">‹ Semana ${ver}</a><div class="cab">${luz(e.estado, 'g')}<div><h1>${esc(id)}</h1><p class="suave" style="margin:4px 0 0">${esc(e.proyecto)}${e.comision ? ' · ' + esc(e.comision) : ''} · Scrum Master: ${esc(e.lider ? nom(e.lider) : 'falta')}${conScrum() ? ' · Product Owner: ' + esc(e.po ? nom(e.po) : 'falta') : ''}</p></div>${pasos()}</div>
 ${links.length ? `<p class="fila" style="margin-top:16px">${links.map(([t, u]) => `<a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${t}</a>`).join('')}</p>` : ''}
 <section><h2>Integrantes</h2>${e.integrantes.length ? historia(e.integrantes, 'Estudiante') : '<p>Todavía no hay integrantes. <a href="#/cargar/equipos">Agregalos</a>.</p>'}
 <p class="fila" style="margin-top:16px"><button data-a="ia-equipo" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button><a class="boton" href="${ruta('cargar', 'pares', id)}">Cargar evaluación 360</a></p></section>
+${conScrum() ? verScrum(id, e.integrantes) : ''}
 <section><h2>Nota grupal</h2><p class="suave">La colaboración sale de los aportes hasta la semana ${ver}. Las otras cuatro partes las ponés vos.</p>
 <form class="campos" data-f="notas" data-v="${esc(id)}">${[['tecnica', 'Técnica', 4], ['gestion', 'Gestión', 2], ['reflexion', 'Reflexión', 0.5], ['defensa', 'Defensa', 1]].map(([k, t, m]) => `<label>${t} <small>de 0 a ${nf(m, m % 1 ? 1 : 0)}</small><input inputmode="decimal" name="${k}" data-m="${m}" value="${e[k] === null ? '' : String(e[k]).replace('.', ',')}"></label>`).join('')}</form>
 <dl class="datos"><div><dt>Colaboración, de 0 a 2,5</dt><dd id="ng-c">${nf(e.colaboracion)}</dd></div><div><dt>Nota grupal sugerida</dt><dd id="ng">${nf(e.nota)}</dd></div></dl>
@@ -154,10 +161,11 @@ let eqSel = '', evSel = '';
 
 function cEquipos() {
   const a = controlar(d);
-  return `<section><h2>Agregar un equipo</h2><form data-f="equipo" class="campos"><label>Nombre del equipo<input name="equipo" required maxlength="40"></label><label>Proyecto<input name="proyecto" maxlength="80"></label><label>Repositorio <small>usuario/repositorio</small><input name="repo" autocapitalize="off"></label><label style="grid-column:1/-1">Integrantes <small>Uno por línea: apellido, nombre, DNI, usuario de GitHub. Podés pegar esas columnas desde una planilla. El primero queda como líder.</small><textarea name="gente" placeholder="Apellido, Nombre, 12345678, usuario1&#10;Apellido, Nombre, 23456789, usuario2" autocapitalize="off"></textarea></label><button class="fuerte">Agregar equipo</button></form></section>
+  const sueltos = d.estudiantes.filter(s => !s.equipo).length;
+  return `${EN_GOOGLE ? `<section><h2>Lista del curso</h2><p>Con esta lista se arman los formularios. ${d.estudiantes.length ? `Hay ${d.estudiantes.length} estudiantes, ${sueltos} sin equipo.` : ''}</p><form data-f="lista"><label>Pegá las columnas desde tu planilla <small>Una persona por línea: comisión, apellido, nombre, DNI, correo.</small><textarea name="lista" required placeholder="Comisión 2, Apellido, Nombre, 12345678, correo@example.com"></textarea></label><button class="fuerte" style="margin-top:12px">Cargar lista</button></form></section>` : ''}<section><h2>Agregar un equipo</h2><form data-f="equipo" class="campos"><label>Nombre del equipo<input name="equipo" required maxlength="40"></label><label>Proyecto<input name="proyecto" maxlength="80"></label><label>Repositorio <small>usuario/repositorio</small><input name="repo" autocapitalize="off"></label><label style="grid-column:1/-1">Integrantes <small>Uno por línea: apellido, nombre, DNI, usuario de GitHub. Podés pegar esas columnas desde una planilla. El primero queda como líder.</small><textarea name="gente" placeholder="Apellido, Nombre, 12345678, usuario1&#10;Apellido, Nombre, 23456789, usuario2" autocapitalize="off"></textarea></label><button class="fuerte">Agregar equipo</button></form></section>
 ${a.length && d.proyectos.length ? `<section><h2>Para corregir</h2><ul class="simple">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
 ${d.estudiantes.some(s => !s.apellido || !s.nombre || !s.dni) ? `<section><h2>Completar nombres y DNI</h2><form data-f="nombres"><label>Lista <small>Uno por línea: código, apellido, nombre, DNI.</small><textarea name="lista" required placeholder="${esc(d.estudiantes.find(s => !s.apellido || !s.nombre || !s.dni).est)}, Apellido, Nombre, 12345678"></textarea></label><button class="fuerte" style="margin-top:12px">Completar</button></form></section>` : ''}
-<section><h2>Equipos cargados</h2>${d.proyectos.map((e, i) => { const m = d.estudiantes.filter(s => s.equipo === e.equipo); return `<details><summary>${esc(e.equipo)} <span class="suave">${m.length} ${m.length === 1 ? 'integrante' : 'integrantes'}</span></summary><div><form class="campos" data-f="editar" data-v="${i}">${[['proyecto', 'Proyecto'], ['comision', 'Comisión'], ['repo', 'Repositorio'], ['tablero', 'Enlace al tablero'], ['diseno', 'Enlace al diseño'], ['produccion', 'Enlace a la aplicación']].map(([k, t]) => `<label>${t}<input name="${k}" value="${esc(e[k])}"></label>`).join('')}<label>Líder<select name="lider"><option value=""></option>${m.map(s => `<option value="${esc(s.est)}" ${s.est === e.lider ? 'selected' : ''}>${esc(nom(s.est))}</option>`).join('')}</select></label></form>
+<section><h2>Equipos cargados</h2>${d.proyectos.map((e, i) => { const m = d.estudiantes.filter(s => s.equipo === e.equipo); return `<details><summary>${esc(e.equipo)} <span class="suave">${m.length} ${m.length === 1 ? 'integrante' : 'integrantes'}</span></summary><div><form class="campos" data-f="editar" data-v="${i}">${[['proyecto', 'Proyecto'], ['comision', 'Comisión'], ['repo', 'Repositorio'], ['tablero', 'Enlace al tablero'], ['diseno', 'Enlace al diseño'], ['produccion', 'Enlace a la aplicación']].map(([k, t]) => `<label>${t}<input name="${k}" value="${esc(e[k])}"></label>`).join('')}${[['lider', 'Scrum Master'], ['po', 'Product Owner']].map(([k, t]) => `<label>${t}<select name="${k}"><option value=""></option>${m.map(s => `<option value="${esc(s.est)}" ${s.est === e[k] ? 'selected' : ''}>${esc(nom(s.est))}</option>`).join('')}</select></label>`).join('')}</form>
 <div class="desliza"><table><thead><tr><th scope="col">Código</th><th scope="col" class="izq">Apellido</th><th scope="col" class="izq">Nombre</th><th scope="col" class="izq">DNI</th><th scope="col" class="izq">Usuario de GitHub</th><th></th></tr></thead><tbody>${m.map(s => `<tr><td>${esc(s.est)}</td>${[['apellido', 'Apellido'], ['nombre', 'Nombre'], ['dni', 'DNI'], ['usuario', 'Usuario']].map(([k, t]) => `<td class="izq"><input class="medio" data-c="${k}" data-v="${esc(s.est)}" value="${esc(k === 'dni' ? verDni(s.dni) : s[k])}" aria-label="${t} de ${esc(s.est)}" ${k === 'usuario' ? 'autocapitalize="off"' : ''}></td>`).join('')}<td><button class="peligro" data-a="borrar-est" data-v="${esc(s.est)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>
 <form class="fila" data-f="sumar" data-v="${esc(e.equipo)}" style="margin:12px 0"><input name="linea" placeholder="Apellido, Nombre, DNI, usuario de GitHub" aria-label="Nuevo integrante" style="flex:1 1 220px;width:auto" autocapitalize="off" required><button>Sumar integrante</button><button type="button" class="peligro" data-a="borrar-eq" data-v="${esc(e.equipo)}">Borrar equipo</button></form></div></details>`; }).join('') || '<p class="suave">Todavía no hay equipos.</p>'}</section>`;
 }
@@ -196,14 +204,25 @@ ${m.length ? `<form data-f="pares"><div class="desliza"><table><thead><tr><th sc
 <p class="suave">Si usás un formulario en línea, reuní las respuestas en la planilla y traela desde <a href="#/cargar/archivos">Archivos</a>.</p></section>`;
 }
 
-const cNube = () => `<section><h2>Planilla unificada de proyectos</h2><p>Trae comisiones, equipos, integrantes, correos y enlaces. Agrega lo nuevo y no borra ni pisa lo que cargaste.</p>
+const cNube = () => `<section><h2>Traer equipos de otra planilla</h2><p>Lee una planilla unificada como la de 2026: comisiones, equipos, integrantes, correos y enlaces. Agrega lo nuevo y no borra ni pisa lo que cargaste.</p>
 <form data-f="unificada"><label>Enlace<input name="enlace" type="url" required value="${esc(nube.unificada)}"></label><button class="fuerte" style="margin-top:12px">Traer equipos</button></form></section>
-<section><h2>Formularios</h2>${nube.formularios.length ? `<ul class="simple">${nube.formularios.map(([t, u]) => `<li><a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(t)}</a></li>`).join('')}</ul><button data-a="nube-formularios">Traer respuestas nuevas</button>` : '<p>Crealos desde la planilla: menú Semáforos, paso 3.</p>'}</section>
+<section><h2>Formularios</h2>${nube.formularios.length ? `<ul class="simple">${nube.formularios.map(([t, u]) => `<li><a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(t)}</a></li>`).join('')}</ul><button data-a="nube-formularios">Traer respuestas nuevas</button>` : '<p>Crealos desde la planilla: menú Semáforos, paso 2.</p>'}</section>
 <section><h2>Tu planilla privada</h2><p>Todo lo que cargás en el panel se guarda ahí. Si la editaste a mano, volvé a leerla.</p><p class="fila"><a class="boton" href="${esc(url(nube.planilla))}" target="_blank" rel="noopener noreferrer">Abrir planilla</a><button data-a="releer">Volver a leer</button><button data-a="respaldo">Descargar respaldo</button></p></section><div id="res" role="status" style="margin-top:20px"></div>`;
 const cArchivos = () => EN_GOOGLE ? cNube() : `<section><h2>Traer la planilla</h2><p>Descargá la hoja «Semáforos de proyectos» como Microsoft Excel (.xlsx) y elegila acá. Reemplaza los datos del curso. Conserva los nombres, los DNI y las notas decididas si coinciden el código, el equipo y el usuario de GitHub.</p><p class="suave">La planilla une los datos por código. Si es solo tuya, podés agregar en «Estudiantes» las columnas apellido, nombre y dni. No las agregues en una planilla compartida.</p><button class="fuerte" data-a="elegir-xlsx">Elegir planilla</button></section>
 <section><h2>Respaldo</h2><p>Guardá uno por semana. Sirve para pasar el curso a otro dispositivo. Incluye nombres, DNI y notas: no lo compartas ni lo subas a un sitio público.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button data-a="elegir-json">Abrir un respaldo</button></p></section>`;
 const sinEquipos = () => '<section><p>Primero cargá los equipos y sus integrantes.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a></section>';
 const noEsta = q => `<h1>No encontramos ${q}</h1><p style="margin-top:12px"><a href="#/semana">Volver a la semana</a></p>`;
+
+/* ---------- Informes ---------- */
+function pInformes() {
+  const i = nube.informes, c = i.cuenta, n = Object.entries(c).map(([k, v]) => `${v} ${{ Prueba: 'de prueba', Enviado: 'enviados', Pendiente: 'en espera', Reemplazado: 'reemplazados', 'Sin correo': 'sin correo' }[k] || 'con error'}`).join(', '), hasta = d.param.act;
+  return `<div class="cab"><div><h1>Informes</h1><p class="suave" style="margin:4px 0 0">${i.activos ? 'Salen solos cada lunes.' : 'Modo de prueba: no se envía ninguno a estudiantes.'}</p></div>
+<button class="fuerte" data-a="nube-informes" ${d.param.lunes && d.proyectos.length ? '' : 'disabled'}>Generar los de la semana ${hasta}</button></div>
+<div id="res" role="status" style="margin-top:16px"></div>
+<section>${i.activos ? '<h2>Los envíos están activos</h2><p>Cada estudiante recibe un correo por semana. Google limita los envíos diarios: si no alcanza el cupo, los demás salen al día siguiente.</p><button data-a="nube-activar" data-v="">Pausar los envíos</button>' : `<h2>Revisá antes de activar</h2><p>Los informes de prueba quedan abajo y en la pestaña Informes. El resumen del lunes te llega solo a vos.</p><details><summary>Activar los envíos</summary><div><p>Desde el próximo informe, cada estudiante recibirá el suyo sin que lo revises antes. Los de prueba no se envían. Podés pausarlo cuando quieras.</p><button class="fuerte" data-a="nube-activar" data-v="si">Activar</button></div></details>`}</section>
+<section><h2>Redacción</h2><p>${i.claude ? 'Claude escribe el comentario de cada equipo y de cada persona. Recibe códigos, sin nombres, DNI ni correos. Si un texto menciona notas, a otra persona o un número que no está en los datos, se descarta.' : 'Falta la clave de Claude: por ahora los informes salen solo con los datos. Se carga en el menú Semáforos, paso 4.'}${i.error ? ` <b>La última vez Claude no respondió en algún equipo (${esc(i.error)}).</b>` : ''}</p></section>
+${i.lista.length ? `<section><h2>Semana ${i.semana}</h2><p class="suave">${esc(n)}.</p>${i.lista.map(x => `<details><summary>${esc(nom(x.est))} <span class="suave">${esc(ficha(x.est).equipo || '')} · ${esc(x.estado)} · ${esc(x.origen)}</span></summary><div><pre class="correo">${esc(x.texto)}</pre></div></details>`).join('')}</section>` : ''}`;
+}
 
 /* ---------- Ajustes ---------- */
 const CAMPOS = [['Calendario', [['ini', 'Primera semana con código', 1, 40], ['act', 'Semana actual', 1, 52], ['lunes', 'Lunes de la semana 1']]],
@@ -222,12 +241,13 @@ const avisosPesos = () => controlar(d).filter(x => /pesos/.test(x)).map(x => `<b
 function pintar(foco) {
   const [, a = '', b = '', c = ''] = rutaActual().split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
   $('#nav').hidden = !d;
-  $('#nav').innerHTML = d ? [['semana', 'Semana'], ['cargar', 'Cargar'], ['cierre', 'Cierre'], ['ajustes', 'Ajustes']].map(([k, t]) => `<a href="#/${k}" ${k === a || (k === 'semana' && ['', 'equipo', 'estudiante'].includes(a)) ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
+  $('#nav').innerHTML = d ? [['semana', 'Semana'], ['cargar', 'Cargar'], ...(EN_GOOGLE ? [['informes', 'Informes']] : []), ['cierre', 'Cierre'], ['ajustes', 'Ajustes']].map(([k, t]) => `<a href="#/${k}" ${k === a || (k === 'semana' && ['', 'equipo', 'estudiante'].includes(a)) ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
   let h;
   if (!d) h = EN_GOOGLE ? cargando() : bienvenida();
   else if (a === 'equipo') h = pEquipo(b);
   else if (a === 'estudiante') h = pPersona(b);
   else if (a === 'cierre') h = pCierre();
+  else if (a === 'informes' && EN_GOOGLE) h = pInformes();
   else if (a === 'ajustes') h = pAjustes();
   else if (a === 'cargar') h = partes(b || 'equipos') + ({ semana: cSemana, github: EN_GOOGLE ? cGithubNube : cGithub, pares: () => cPares(c), archivos: cArchivos }[b] || cEquipos)();
   else h = pSemana();
@@ -287,6 +307,8 @@ const acciones = {
   },
   traer,
   releer: abrirNube,
+  'nube-informes': (_, b) => conNube(b, () => llamar('panelInformes', d.param.act), r => `<p>Informes nuevos: ${r.nuevos}.${r.faltan ? ` Faltan ${r.faltan} equipos: Google sigue en un minuto. Volvé a abrir el panel más tarde.` : ''}</p>`),
+  'nube-activar': (v, b) => conNube(b, () => llamar('panelActivar', !!v), () => `<p>${v ? 'Los envíos están activos.' : 'Los envíos están en pausa.'}</p>`),
   'nube-formularios': (_, b) => conNube(b, () => llamar('panelFormularios'), r => `<p>${r.total ? `Respuestas nuevas: ${r.total}.` : 'No hay respuestas nuevas.'}</p>` + avisosNube(r)),
   'nube-github': (_, b) => conNube(b, () => llamar('panelGithub', ver), r => `<p>Equipos leídos: ${r.listos}.${r.faltan ? ` Faltan ${r.faltan}: Google sigue en un minuto. Volvé a leer la planilla más tarde.` : ''}</p>` + avisosNube(r)),
 };
@@ -435,7 +457,7 @@ vista.addEventListener('submit', e => {
     if (d.proyectos.some(y => y.equipo.toLowerCase() === equipo.toLowerCase())) return avisar('Ya hay un equipo con ese nombre.');
     if (typeof g === 'string') return avisar(g);
     if (g[0]) g[0].rol = 'Líder';
-    d.proyectos.push({ equipo, comision: '', proyecto: x.proyecto.trim(), repo: limpiarRepo(x.repo), tablero: '', diseno: '', produccion: '', lider: g[0]?.est || '', tecnica: null, gestion: null, reflexion: null, defensa: null });
+    d.proyectos.push({ equipo, comision: '', proyecto: x.proyecto.trim(), repo: limpiarRepo(x.repo), tablero: '', diseno: '', produccion: '', lider: g[0]?.est || '', tecnica: null, gestion: null, reflexion: null, defensa: null, po: '' });
     d.estudiantes.push(...g); d.ejemplo = false; salvar(); pintar('[name=equipo]'); avisar(`Se agregó ${equipo}.`);
   }
   if (t === 'sumar') {
@@ -444,6 +466,23 @@ vista.addEventListener('submit', e => {
     if (!s) return;
     d.estudiantes.push(s); const p = d.proyectos.find(y => y.equipo === v); if (!p.lider) { p.lider = s.est; s.rol = 'Líder'; }
     salvar(); pintar(); [...vista.querySelectorAll('[data-f=sumar]')].find(y => y.dataset.v === v).closest('details').open = true; avisar(`Se sumó ${nom(s.est)}.`);
+  }
+  if (t === 'lista') {
+    const docs = new Set(d.estudiantes.map(s => s.dni).filter(Boolean)), cod = new Set(d.estudiantes.map(s => s.est)), g = [], mal = [];
+    let i = 1, ya = 0;
+    for (const l of x.lista.split('\n')) {
+      const [comision = '', apellido = '', nombre = '', dni = '', correo = ''] = l.split(l.includes('\t') ? '\t' : /[,;]/).map(y => y.trim());
+      if (!l.trim() || /^apellidos?$/i.test(apellido)) continue;
+      if (!comision || !apellido || !nombre || (correo && !/^\S+@\S+\.\S+$/.test(correo))) { mal.push(l.trim()); continue; }
+      const k = limpiarDni(dni);
+      if (k && docs.has(k)) { ya++; continue; }
+      if (k) docs.add(k);
+      while (cod.has('E' + i)) i++;
+      cod.add('E' + i);
+      g.push({ est: 'E' + i, equipo: '', usuario: '', rol: '', apellido, nombre, dni: k, correo, revisar: '', comision });
+    }
+    if (mal.length) return avisar(`No se cargó nada. Revisá ${mal.length === 1 ? 'esta línea' : `${mal.length} líneas, desde esta`}: «${mal[0].slice(0, 80)}».`);
+    d.estudiantes.push(...g); salvar(); pintar(); avisar(`Se cargaron ${g.length}.${ya ? ` ${ya} ya estaban.` : ''}`);
   }
   if (t === 'nombres') {
     const cod = new Set(d.estudiantes.map(s => s.est)), copia = structuredClone(d.estudiantes);
