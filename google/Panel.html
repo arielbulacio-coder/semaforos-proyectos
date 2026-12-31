@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+:root{color-scheme:light dark;
+--papel:light-dark(#fff,#121815);--plano:light-dark(#eff3ef,#1c2520);--tinta:light-dark(#17251e,#eaf1ec);--suave:light-dark(#52645a,#a5b5ab);--linea:light-dark(#d3dcd5,#34423a);
+--accion:light-dark(#1c4fd6,#8fb0ff);--sobre:light-dark(#fff,#0d1730);
+--V:light-dark(#17803f,#4cc47c);--A:light-dark(#f5b800,#ffcd3c);--R:light-dark(#c7281c,#ff7b6e);--P:light-dark(#7c8a82,#8d9b93);--tv:light-dark(#fff,#08210f);--tr:light-dark(#fff,#2b0703)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--papel);color:var(--tinta);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accion)}
+h1{font-size:clamp(1.75rem,5vw,2.5rem);line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:1.25rem;line-height:1.25;margin:0 0 .25rem}h3{font-size:1rem;margin:0 0 .5rem}
+p{margin:0 0 .75rem;max-width:66ch}.suave{color:var(--suave);font-size:.9375rem}
+:focus-visible{outline:3px solid var(--accion);outline-offset:2px}
+.saltar{position:absolute;left:-999px}.saltar:focus{left:8px;top:8px;background:var(--papel);padding:8px;z-index:9}
+.barra{position:sticky;top:0;z-index:5;background:#17251e;color:#fff;display:flex;align-items:center;gap:24px;padding:0 max(16px,calc((100vw - 1120px)/2));padding-top:env(safe-area-inset-top);min-height:60px}
+.marca{color:#fff;text-decoration:none;font-weight:700;display:flex;gap:10px;align-items:center;min-height:48px}
+#guardado{font-size:.875rem;color:#cfdcd4}
+nav{display:flex;gap:4px;margin-left:auto}
+nav a{color:#cfdcd4;text-decoration:none;padding:0 14px;min-height:60px;display:grid;place-items:center;border-bottom:4px solid transparent;border-top:4px solid transparent}
+nav a[aria-current]{color:#fff;border-bottom-color:#ffcd3c;font-weight:600}
+.barra :focus-visible{outline-color:#ffcd3c;outline-offset:-4px}
+main{max-width:1120px;margin:auto;padding:28px 16px 96px}main:focus{outline:0}
+section{margin-top:36px}
+#avisos{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;display:grid;gap:8px;justify-items:center;pointer-events:none}
+#avisos div{background:#17251e;color:#fff;border:1px solid #52645a;padding:12px 16px;border-radius:8px;max-width:560px;pointer-events:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#avisos button{background:#ffcd3c;color:#17251e;border:0}
+button,.boton,input,select,textarea{font:inherit;color:inherit;border-radius:6px;min-height:44px}
+button,.boton{border:1px solid var(--linea);background:var(--papel);padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+button:hover,.boton:hover{border-color:var(--tinta)}button:disabled{opacity:.5;cursor:default}
+.fuerte{background:var(--accion);color:var(--sobre);border-color:var(--accion)}.peligro{color:var(--R)}
+input,select,textarea{border:1px solid var(--P);background:var(--papel);padding:8px 10px;width:100%}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--accion);flex:none}
+textarea{min-height:110px;resize:vertical}
+label{display:grid;gap:4px;font-size:.9375rem;font-weight:600}label small{font-weight:400;color:var(--suave)}
+.tilde{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;align-items:end}
+.luz{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;font-weight:700;font-size:.875rem;line-height:1;flex:none}
+.luz.g{width:52px;height:52px;font-size:1.5rem}.luz.c{width:22px;height:22px;font-size:.75rem}
+.luz.Verde{background:var(--V);color:var(--tv)}.luz.Amarillo{background:var(--A);color:#241a00}.luz.Rojo{background:var(--R);color:var(--tr)}.luz.Pendiente{border:2px dashed var(--P)}
+.cab{display:flex;flex-wrap:wrap;gap:16px;align-items:center}.cab>div:not(.pasos){flex:1 1 200px}
+.pasos{display:flex;gap:6px;align-items:center}.pasos button{width:44px;padding:0;font-size:1.25rem}
+.lista{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--linea)}
+.lista a{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--linea);color:inherit;text-decoration:none;min-height:60px}
+.lista a:hover{background:var(--plano)}.lista b{font-size:1.0625rem}.lista .der{text-align:right}
+.luces{display:flex;gap:4px;flex-wrap:wrap}
+.desliza{overflow-x:auto;margin-top:12px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.9375rem}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--linea);white-space:nowrap}th{color:var(--suave);font-weight:600;font-size:.8125rem;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--papel)}.izq{text-align:left}.cen{text-align:center}
+td input{min-width:76px;text-align:right}td input.medio{min-width:140px;text-align:left}td.quien{white-space:normal;min-width:120px;max-width:240px}td input.largo{min-width:200px;text-align:left}td select{min-width:92px}
+dl.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;border-top:1px solid var(--linea);margin:12px 0 0;padding-top:12px}dt{color:var(--suave);font-size:.875rem}dd{margin:0;font-size:1.375rem;font-weight:700;font-variant-numeric:tabular-nums}
+.cuenta{background:var(--plano);padding:18px;margin-top:12px}.cuenta td,.cuenta th{background:none!important}
+.franja{background:var(--plano);padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:24px}.franja p{margin:0;flex:1 1 260px}
+.partes{display:flex;flex-wrap:wrap;gap:4px;margin:20px 0 0;border-bottom:1px solid var(--linea)}.partes a{padding:10px 14px;color:var(--suave);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;min-height:44px}.partes a[aria-current]{color:var(--tinta);border-color:var(--accion);font-weight:600}
+.inicio{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-top:28px}.inicio button{display:grid;justify-items:start;justify-content:start;text-align:left;padding:20px;gap:4px;align-content:start}.inicio small{font-weight:400}
+.volver{display:inline-flex;min-height:44px;align-items:center}
+details{border-top:1px solid var(--linea)}summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px}details>div{padding-bottom:16px}
+blockquote{margin:0;padding:10px 0;border-top:1px solid var(--linea)}
+ul.simple{padding-left:20px;margin:8px 0}
+@media(max-width:700px){.barra{min-height:52px}nav{position:fixed;left:0;right:0;bottom:0;background:#17251e;margin:0;padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(4,1fr);gap:0}nav a{min-height:56px;padding:0 4px;border-bottom:0}nav a[aria-current]{border-top-color:#ffcd3c}main{padding-top:20px}#avisos{bottom:calc(68px + env(safe-area-inset-bottom))}.lista a{grid-template-columns:auto 1fr}.lista .der{grid-column:2;text-align:left}}
+@media print{.barra,#avisos,button,.boton,.volver{display:none!important}main{padding:0}}
+</style>
+</head>
+<body>
+<a class="saltar" href="#vista">Ir al contenido</a>
+<header class="barra">
+  <a class="marca" href="#/semana"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMyMjM5MmQiLz48Y2lyY2xlIGN4PSIxOSIgY3k9IjIyIiByPSI4IiBmaWxsPSIjZmY3YjZlIi8+PGNpcmNsZSBjeD0iNDUiIGN5PSIyMiIgcj0iOCIgZmlsbD0iI2ZmY2QzYyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iNDQiIHI9IjgiIGZpbGw9IiM0Y2M0N2MiLz48cGF0aCBkPSJNMjcgMjJoMTBNMjMgMjlsNCA3TTQxIDI5bC00IDciIHN0cm9rZT0iI2VhZjFlYyIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K" alt="" width="30" height="30">Semáforos</a>
+  <nav id="nav" aria-label="Secciones"></nav>
+</header>
+<div id="avisos" role="status" aria-live="polite"></div>
+<main id="vista" tabindex="-1"><noscript>Esta aplicación necesita JavaScript.</noscript></main>
+<script>
+const M = {};
+M['motor.js'] = (() => {
+/**
+ * Motor de cálculo. No usa el navegador ni la red: recibe datos y devuelve resultados.
+ * Aplica las mismas reglas que la planilla "Semáforos de proyectos".
+ */
+const SEMANAS = 12;
+
+const PARAMETROS = {
+  ini: 4, act: 4, lunes: '', mc: 3, mp: 1, wc: 0.6, wp: 0.4, uv: 0.8, ur: 0.5, lb: 2,
+  pP: 0.4, pG: 0.3, pE: 0.2, pL: 0.1, me: 2, nv: 7, na: 4, fe: 0.65, dr: 2,
+};
+
+const vacio = () => ({
+  version: 1, ejemplo: false, param: { ...PARAMETROS }, proyectos: [], estudiantes: [],
+  semanal: [], github: [], liderazgo: [], eval360: [], decisiones: {},
+});
+
+const num = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+const prom = a => (a.length ? a.reduce((x, y) => x + Number(y), 0) / a.length : null);
+const suma = a => a.reduce((x, y) => x + Number(y || 0), 0);
+const clave = (s, c) => s + '|' + c;
+
+/** Factor de participación: sube por tramos, sin saltos, de 0,40 a 1,05. */
+function factor(k) {
+  if (k <= 1.5) return 0.4;
+  if (k <= 2.5) return 0.4 + 0.25 * (k - 1.5);
+  if (k <= 3.5) return 0.65 + 0.2 * (k - 2.5);
+  if (k <= 4.25) return 0.85 + 0.2 * (k - 3.5);
+  if (k <= 4.75) return 1 + 0.1 * (k - 4.25);
+  return 1.05;
+}
+
+function estadoSemana(p, f) {
+  if (!f.acceso) return ['Pendiente', 'Verificar acceso o datos'];
+  if (f.sin >= 2) return ['Rojo', f.sin + ' semanas sin aportes'];
+  if (f.cumplimiento < p.ur) return ['Rojo', 'Muy por debajo de la meta'];
+  if (f.bloqueo) return ['Amarillo', 'Pidió ayuda por un bloqueo'];
+  if (f.sin === 1) return ['Amarillo', 'Una semana sin aportes'];
+  if (f.cumplimiento < p.uv) return ['Amarillo', 'Debajo de la meta'];
+  if (f.lider !== null && f.lider <= p.lb) return ['Amarillo', 'Conversar: liderazgo señala dificultades'];
+  if (!f.informe) return ['Amarillo', 'Falta el informe semanal'];
+  return ['Verde', 'Al día'];
+}
+
+function colorNota(p, n) {
+  if (n === null) return 'Pendiente';
+  return n >= p.nv ? 'Verde' : n >= p.na ? 'Amarillo' : 'Rojo';
+}
+
+function calcular(d, corte = d.param.act) {
+  const p = d.param, gh = new Map(), inf = new Map(), lid = new Map(), ev = new Map();
+  const junta = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+  for (const x of d.github) junta(gh, clave(x.semana, x.est), x);
+  for (const x of d.semanal) junta(inf, clave(x.semana, x.est), x);
+  for (const x of d.liderazgo) if (num(x.puntaje)) junta(lid, clave(x.semana, x.evaluado), x);
+  for (const x of d.eval360) if (x.evaluador !== x.evaluado) junta(ev, x.evaluado, x);
+
+  const equipos = {}, estudiantes = {};
+  for (const e of d.proyectos) equipos[e.equipo] = { ...e, integrantes: [] };
+
+  for (const s of d.estudiantes) {
+    const eq = equipos[s.equipo], lider = eq ? eq.lider : '';
+    const filas = [];
+    let c = 0, pr = 0, con = 0, sin = 0;
+    for (let w = p.ini; w <= Math.min(corte, p.ini + SEMANAS - 1); w++) {
+      const g = gh.get(clave(w, s.est)) || [], r = inf.get(clave(w, s.est)) || [];
+      const acceso = g.some(x => x.acceso);
+      const cm = acceso ? suma(g.map(x => x.commits)) : 0, pa = acceso ? suma(g.map(x => x.pr)) : 0;
+      if (acceso) { c += cm; pr += pa; con++; sin = cm + pa === 0 ? sin + 1 : 0; } else sin = 0;
+      const ls = (lid.get(clave(w, s.est)) || []).filter(x => (s.est === lider ? x.evaluador !== s.est : x.evaluador === lider));
+      const f = {
+        semana: w, acceso, commits: cm, pr: pa, informe: r.length > 0, bloqueo: r.some(x => x.bloqueo),
+        lider: prom(ls.map(x => x.puntaje)), cAcum: c, prAcum: pr, conDatos: con, sin,
+        cumplimiento: acceso ? p.wc * Math.min(1, c / (p.mc * con)) + p.wp * Math.min(1, pr / (p.mp * con)) : null,
+      };
+      [f.estado, f.motivo] = estadoSemana(p, f);
+      filas.push(f);
+    }
+    const u = filas[filas.length - 1];
+    const r = {
+      est: s.est, equipo: s.equipo, usuario: s.usuario, rol: s.rol, filas,
+      estado: u ? u.estado : 'Pendiente', motivo: u ? u.motivo : 'Todavía no hay semanas para mirar',
+      commits: c, pr, conDatos: con, cumplimiento: u ? u.cumplimiento : null,
+      lider: prom(filas.filter(f => f.lider !== null).map(f => f.lider)),
+    };
+    estudiantes[s.est] = r;
+    if (eq) eq.integrantes.push(r);
+  }
+
+  for (const e of Object.values(equipos)) {
+    const m = e.integrantes, n = m.length, cuenta = k => m.filter(x => x.estado === k).length;
+    e.verdes = cuenta('Verde'); e.amarillos = cuenta('Amarillo'); e.rojos = cuenta('Rojo'); e.pendientes = cuenta('Pendiente');
+    const ult = m.map(x => x.filas[x.filas.length - 1]).filter(Boolean);
+    e.informes = ult.filter(f => f.informe).length;
+    e.bloqueos = ult.filter(f => f.bloqueo).length;
+    e.estado = !n || e.pendientes * 2 >= n ? 'Pendiente' : e.rojos * 2 >= n ? 'Rojo'
+      : e.rojos === 0 && e.verdes >= 0.8 * n ? 'Verde' : 'Amarillo';
+
+    e.commits = suma(m.map(x => x.commits)); e.pr = suma(m.map(x => x.pr));
+    const con = suma(m.map(x => x.conDatos)), metaC = p.mc * con, metaP = p.mp * con;
+    e.colaboracion = con ? 0.6 * Math.min(1, e.commits / metaC) + 0.5 * Math.min(1, e.pr / metaP)
+      + 0.4 * m.filter(x => x.pr > 0).length / n + m.filter(x => x.commits >= 3).length / n : null;
+    const partes = [e.tecnica, e.gestion, e.reflexion, e.defensa];
+    e.nota = e.pendientes === 0 && e.colaboracion !== null && partes.every(num) ? suma(partes) + e.colaboracion : null;
+    e.colorNota = colorNota(p, e.nota);
+
+    const mediaC = n ? e.commits / n : 0, mediaP = n ? e.pr / n : 0;
+    const g = (v, media, meta) => 1 + 4 * (v === 0 ? 0 : Math.min(1, v / Math.min(media, meta)));
+    for (const x of m) {
+      const r = ev.get(x.est) || [], col = k => prom(r.filter(y => num(y[k])).map(y => y[k]));
+      x.contribucion = x.conDatos ? p.wc * g(x.commits, mediaC, p.mc * x.conDatos) + p.wp * g(x.pr, mediaP, p.mp * x.conDatos) : null;
+      x.evaluaciones = r.length;
+      const cr = ['cumplimiento', 'calidad', 'comunicacion', 'ayuda'].map(col);
+      x.pares = r.length >= p.me && cr.every(v => v !== null) ? suma(cr) / 4 : null;
+      const es = col('esfuerzo');
+      x.esfuerzoPct = es;
+      x.esfuerzo = es === null ? null : 1 + 4 * Math.min(1, es / (100 / n));
+      const listo = [x.contribucion, x.pares, x.esfuerzo].every(v => v !== null);
+      x.puntaje = listo ? (p.pP * x.pares + p.pG * x.contribucion + p.pE * x.esfuerzo + p.pL * (x.lider ?? 0))
+        / (p.pP + p.pG + p.pE + (x.lider !== null ? p.pL : 0)) : null;
+      x.factor = x.puntaje === null ? null : factor(x.puntaje);
+      x.notaGrupal = e.nota;
+      x.sugerida = x.factor === null || e.nota === null ? null : Math.min(10, e.nota * x.factor);
+      x.colorNota = colorNota(p, x.sugerida);
+      x.revisar = e.nota === null ? 'Falta un dato del equipo' : x.sugerida === null ? 'Faltan evaluaciones de pares o esfuerzo'
+        : x.factor < p.fe ? 'Entrevistar antes de cerrar'
+        : Math.abs(x.pares - x.contribucion) >= p.dr ? 'Pares y contribución no coinciden' : '';
+    }
+  }
+  return { corte, equipos, estudiantes };
+}
+
+/** Avisos sobre datos mal cargados. */
+function controlar(d) {
+  const cod = new Set(d.estudiantes.map(s => s.est)), eqs = new Set(d.proyectos.map(e => e.equipo)), p = d.param, a = [];
+  const quien = s => (s.apellido || s.nombre ? [s.apellido, s.nombre].filter(Boolean).join(' ') : s.est);
+  const faltan = (lista, campo, donde) => {
+    const f = [...new Set(lista.map(x => x[campo]).filter(x => x && !cod.has(x)))];
+    if (f.length) a.push(`${donde}: hay códigos que no están en la lista de estudiantes (${f.slice(0, 5).join(', ')}${f.length > 5 ? '…' : ''}).`);
+  };
+  faltan(d.semanal, 'est', 'Informes'); faltan(d.github, 'est', 'Aportes');
+  faltan(d.liderazgo, 'evaluado', 'Liderazgo'); faltan(d.eval360, 'evaluado', 'Evaluación 360');
+  const lista = (x, t) => { if (x.length) a.push(`${t}: ${x.slice(0, 6).join(', ')}${x.length > 6 ? '…' : ''}.`); };
+  lista(d.estudiantes.filter(s => !eqs.has(s.equipo)).map(quien), 'Estudiantes sin un equipo válido');
+  lista(d.proyectos.filter(e => !cod.has(e.lider)).map(e => e.equipo), 'Equipos sin líder');
+  lista(d.proyectos.filter(e => !e.repo).map(e => e.equipo), 'Equipos sin repositorio');
+  lista(d.estudiantes.filter(s => !s.usuario).map(quien), 'Estudiantes sin usuario de GitHub');
+  lista(d.estudiantes.filter(s => !s.apellido || !s.nombre).map(s => s.est), 'Estudiantes sin apellido o nombre');
+  lista(d.estudiantes.filter(s => !s.dni).map(quien), 'Estudiantes sin DNI');
+  lista(d.estudiantes.filter((s, i) => s.dni && d.estudiantes.findIndex(x => x.dni === s.dni) !== i).map(quien), 'DNI repetido');
+  lista(d.estudiantes.filter(s => s.revisar).map(quien), 'Confirmar cuál es el apellido');
+  if (Math.abs(p.pP + p.pG + p.pE + p.pL - 1) > 1e-4) a.push('Los cuatro pesos de la nota individual no suman 100 %.');
+  if (Math.abs(p.wc + p.wp - 1) > 1e-4) a.push('Los pesos de commits y PR no suman 100 %.');
+  return a;
+}
+
+return { SEMANAS, PARAMETROS, vacio, factor, calcular, controlar };
+})();
+
+M['tablas.js'] = (() => {
+/** Estructura de las pestañas y conversión entre filas y datos. No usa el navegador ni la red. */
+const { vacio, PARAMETROS } = M['motor.js'];
+
+/** Columnas de cada pestaña y las que identifican una fila. */
+const HOJAS = {
+  Proyectos: { col: ['equipo', 'comision', 'proyecto', 'repositorio', 'tablero', 'diseno', 'produccion', 'lider', 'tecnica (0-4)', 'gestion (0-2)', 'reflexion (0-0,5)', 'defensa (0-1)'], clave: [0], numeros: [8, 9, 10, 11] },
+  Estudiantes: { col: ['estudiante', 'equipo', 'usuario_github', 'rol', 'apellido', 'nombre', 'dni', 'correo', 'revisar'], clave: [0], numeros: [] },
+  Semanal: { col: ['marca_temporal', 'semana', 'estudiante', 'que_complete', 'enlace_evidencia', 'tengo_bloqueo', 'detalle_bloqueo', 'uso_de_ia', 'proximo_paso'], clave: [1, 2], numeros: [0, 1] },
+  GitHub: { col: ['semana', 'estudiante', 'commits', 'pr_aprobados', 'acceso'], clave: [0, 1], numeros: [0, 2, 3] },
+  Liderazgo: { col: ['marca_temporal', 'semana', 'evaluador', 'evaluado', 'puntaje (1-5)', 'hecho_observado'], clave: [1, 2, 3], numeros: [0, 1, 4] },
+  Eval360: { col: ['marca_temporal', 'evaluador', 'evaluado', 'cumplimiento', 'calidad', 'comunicacion', 'ayuda', 'esfuerzo_pct', 'hecho_observado'], clave: [1, 2], numeros: [0, 3, 4, 5, 6, 7] },
+  Decisiones: { col: ['estudiante', 'nota', 'fundamento', 'sugerida', 'datos_hasta_semana', 'fecha'], clave: [0], numeros: [1, 3, 4] },
+};
+const LUNES = 'Lunes de la semana 1', UNIFICADA = 'Enlace a la planilla unificada de proyectos';
+const ETIQUETAS = [['ini', 'Primera semana con código'], ['act', 'Semana actual'], ['lunes', LUNES], ['mc', 'Commits válidos por semana'], ['mp', 'PR aprobados por semana'], ['wc', 'Peso de los commits en el cumplimiento'], ['wp', 'Peso de los PR en el cumplimiento'], ['uv', 'Verde desde'], ['ur', 'Rojo por debajo de'], ['lb', 'Puntaje de liderazgo que pide mirar'], ['pP', 'Peso de la evaluación de pares'], ['pG', 'Peso de la contribución en GitHub'], ['pE', 'Peso del reparto del esfuerzo'], ['pL', 'Peso de la evaluación de liderazgo'], ['me', 'Evaluaciones de pares mínimas'], ['nv', 'Nota para verde'], ['na', 'Nota para amarillo'], ['fe', 'Factor que pide entrevista'], ['dr', 'Diferencia que pide revisar']];
+
+const s = v => (v === null || v === undefined ? '' : String(v).trim());
+const n = v => { if (v === '' || v === null || v === undefined) return null; const x = Number(String(v).replace(',', '.')); return Number.isFinite(x) ? x : null; };
+const si = v => /^(s|true|1)/i.test(s(v));
+
+/** DNI o pasaporte sin puntos ni espacios. */
+const limpiarDni = v => s(v).replace(/[^0-9a-z]/gi, '').toUpperCase();
+
+/**
+ * Lee una línea copiada de una lista: Apellido, Nombre, DNI, usuario de GitHub.
+ * Puede empezar con el código si ya existe o si el DNI está en la cuarta posición.
+ */
+function leerPersona(linea, codigos = new Set()) {
+  let t = linea.split(/[,;\t]/).map(x => x.trim());
+  if (!t.some(Boolean)) return null;
+  const doc = x => /^\d[\d. ]{5,}$/.test(x || '');
+  let est = '';
+  if (codigos.has(t[0]) || (!doc(t[2]) && doc(t[3]))) { est = t[0]; t = t.slice(1); }
+  const [apellido = '', nombre = '', dni = '', usuario = ''] = t;
+  return { est, apellido, nombre, dni: limpiarDni(dni), usuario: usuario.replace(/^@/, '') };
+}
+
+/** Acepta solo la estructura esperada: descarta campos desconocidos y corrige tipos. */
+function validar(o) {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.proyectos) || !Array.isArray(o.estudiantes)) throw new Error('El archivo no es un respaldo de esta aplicación');
+  const d = vacio(), l = k => (Array.isArray(o[k]) ? o[k] : []);
+  d.ejemplo = !!o.ejemplo;
+  for (const k of Object.keys(PARAMETROS)) d.param[k] = k === 'lunes' ? (/^\d{4}-\d\d-\d\d$/.test(o.param?.lunes) ? o.param.lunes : '') : n(o.param?.[k]) ?? PARAMETROS[k];
+  d.proyectos = l('proyectos').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), comision: s(x.comision), proyecto: s(x.proyecto), repo: s(x.repo), tablero: s(x.tablero), diseno: s(x.diseno), produccion: s(x.produccion), lider: s(x.lider), tecnica: n(x.tecnica), gestion: n(x.gestion), reflexion: n(x.reflexion), defensa: n(x.defensa) }));
+  d.estudiantes = l('estudiantes').filter(x => s(x.est)).map(x => ({ est: s(x.est), equipo: s(x.equipo), usuario: s(x.usuario), rol: s(x.rol), apellido: s(x.apellido), nombre: s(x.nombre), dni: limpiarDni(x.dni), correo: s(x.correo), revisar: s(x.revisar) }));
+  d.semanal = l('semanal').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), hice: s(x.hice), enlace: s(x.enlace), bloqueo: !!x.bloqueo, detalle: s(x.detalle), ia: s(x.ia), proximo: s(x.proximo) }));
+  d.github = l('github').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), commits: n(x.commits) ?? 0, pr: n(x.pr) ?? 0, acceso: !!x.acceso }));
+  d.liderazgo = l('liderazgo').filter(x => s(x.evaluado)).map(x => ({ semana: n(x.semana), evaluador: s(x.evaluador), evaluado: s(x.evaluado), puntaje: n(x.puntaje), hecho: s(x.hecho) }));
+  d.eval360 = l('eval360').filter(x => s(x.evaluado)).map(x => ({ evaluador: s(x.evaluador), evaluado: s(x.evaluado), cumplimiento: n(x.cumplimiento), calidad: n(x.calidad), comunicacion: n(x.comunicacion), ayuda: n(x.ayuda), esfuerzo: n(x.esfuerzo), hecho: s(x.hecho) }));
+  for (const [k, v] of Object.entries(o.decisiones || {})) if (v && n(v.nota) !== null) d.decisiones[k] = { nota: n(v.nota), fundamento: s(v.fundamento), sugerida: n(v.sugerida), corte: n(v.corte), fecha: s(v.fecha) };
+  return d;
+}
+
+const ultimas = (lista, claves) => [...new Map(lista.map(x => [claves.map(k => x[k]).join('|'), x])).values()];
+
+/** Filas de las pestañas (con encabezado) → datos. Las columnas de más se ignoran. */
+function desdeTablas(h) {
+  const f = k => (h[k] || []).slice(1).filter(r => r.some(x => x !== '' && x !== null && x !== undefined));
+  const v = f('Parametros').map(r => r[1]), o = { ...vacio(), param: {} };
+  ETIQUETAS.forEach(([k], i) => { o.param[k] = v[i]; });
+  o.param.lunes = typeof v[2] === 'number' ? new Date(Date.UTC(1899, 11, 30) + v[2] * 864e5).toISOString().slice(0, 10) : s(v[2]).slice(0, 10);
+  o.proyectos = f('Proyectos').map(r => ({ equipo: r[0], comision: r[1], proyecto: r[2], repo: r[3], tablero: r[4], diseno: r[5], produccion: r[6], lider: r[7], tecnica: r[8], gestion: r[9], reflexion: r[10], defensa: r[11] }));
+
+  const col = Object.fromEntries((h.Estudiantes[0] || []).map((t, i) => [s(t).toLowerCase(), i]));
+  o.estudiantes = f('Estudiantes').map(r => ({ est: r[0], equipo: r[1], usuario: r[2], rol: r[3], apellido: r[col.apellido], nombre: r[col.nombre], dni: r[col.dni], correo: r[col.correo], revisar: r[col.revisar] }));
+  o.semanal = f('Semanal').map(r => ({ semana: r[1], est: r[2], hice: r[3], enlace: r[4], bloqueo: si(r[5]), detalle: r[6], ia: r[7], proximo: r[8] }));
+  o.github = f('GitHub').map(r => ({ semana: r[0], est: r[1], commits: r[2], pr: r[3], acceso: si(r[4]) }));
+  o.liderazgo = f('Liderazgo').map(r => ({ semana: r[1], evaluador: r[2], evaluado: r[3], puntaje: r[4], hecho: r[5] }));
+  o.eval360 = f('Eval360').map(r => ({ evaluador: r[1], evaluado: r[2], cumplimiento: r[3], calidad: r[4], comunicacion: r[5], ayuda: r[6], esfuerzo: r[7], hecho: r[8] }));
+  o.decisiones = Object.fromEntries(f('Decisiones').map(r => [s(r[0]), { nota: r[1], fundamento: r[2], sugerida: r[3], corte: r[4], fecha: s(r[5]).slice(0, 10) }]));
+  const d = validar(o);
+  d.semanal = ultimas(d.semanal, ['semana', 'est']);
+  return d;
+}
+
+/** Datos → filas. Un valor null indica "no tocar esta celda". */
+function aTablas(d) {
+  const b = v => (v ? 'Sí' : 'No');
+  return {
+    Parametros: ETIQUETAS.map(([k, t]) => [t, d.param[k]]),
+    Proyectos: d.proyectos.map(x => [x.equipo, x.comision, x.proyecto, x.repo, x.tablero, x.diseno, x.produccion, x.lider, x.tecnica ?? '', x.gestion ?? '', x.reflexion ?? '', x.defensa ?? '']),
+    Estudiantes: d.estudiantes.map(x => [x.est, x.equipo, x.usuario, x.rol, x.apellido || '', x.nombre || '', x.dni || '', x.correo || '', x.revisar || '']),
+    Semanal: d.semanal.map(x => [null, x.semana, x.est, x.hice, x.enlace, b(x.bloqueo), x.detalle, x.ia, x.proximo]),
+    GitHub: d.github.map(x => [x.semana, x.est, x.acceso ? x.commits : '', x.acceso ? x.pr : '', x.acceso ? 'si' : 'no']),
+    Liderazgo: d.liderazgo.map(x => [null, x.semana, x.evaluador, x.evaluado, x.puntaje ?? '', x.hecho]),
+    Eval360: d.eval360.map(x => [null, x.evaluador, x.evaluado, x.cumplimiento ?? '', x.calidad ?? '', x.comunicacion ?? '', x.ayuda ?? '', x.esfuerzo ?? '', x.hecho]),
+    Decisiones: Object.entries(d.decisiones).map(([k, x]) => [k, x.nota, x.fundamento, x.sugerida ?? '', x.corte ?? '', x.fecha]),
+  };
+}
+
+const claveFila = (hoja, f) => (HOJAS[hoja]?.clave || [0]).map(i => String(f[i] ?? '').trim()).join('|');
+
+/** Filas que hay que poner o quitar para pasar de unas tablas a otras. */
+function diferencias(antes, ahora) {
+  const r = {};
+  for (const k of Object.keys(ahora)) {
+    const a = new Map((antes[k] || []).map(f => [claveFila(k, f), JSON.stringify(f)])), n = new Map(ahora[k].map(f => [claveFila(k, f), f]));
+    const poner = [...n].filter(([c, f]) => a.get(c) !== JSON.stringify(f)).map(x => x[1]), quitar = [...a.keys()].filter(c => !n.has(c));
+    if (poner.length || quitar.length) r[k] = { poner, quitar };
+  }
+  return r;
+}
+
+/** CSV con punto y coma y coma decimal, como lo abre una planilla en español. */
+function csv(filas) {
+  const c = v => {
+    if (v === null || v === undefined) return '';
+    let t = typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : String(v);
+    if (typeof v !== 'number' && /^[=+\-@\t]/.test(t)) t = "'" + t;
+    return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  return '\ufeff' + filas.map(f => f.map(c).join(';')).join('\r\n');
+}
+
+return { HOJAS, LUNES, ETIQUETAS, limpiarDni, leerPersona, validar, desdeTablas, aTablas, claveFila, diferencias, csv, UNIFICADA };
+})();
+
+M['xlsx.js'] = (() => {
+/** Lector mínimo de .xlsx, sin bibliotecas. Devuelve { NombreDePestaña: [[celda, …], …] }. */
+const texto = b => new TextDecoder().decode(b);
+
+async function inflar(b) {
+  const s = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+function indice(buf) {
+  const v = new DataView(buf);
+  let i = buf.byteLength - 22;
+  while (i >= 0 && v.getUint32(i, true) !== 0x06054b50) i--;
+  if (i < 0) throw new Error('El archivo no es una planilla .xlsx');
+  const n = v.getUint16(i + 10, true), m = new Map();
+  let p = v.getUint32(i + 16, true);
+  for (let k = 0; k < n; k++) {
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('El archivo está dañado');
+    const largo = v.getUint16(p + 28, true);
+    m.set(texto(new Uint8Array(buf, p + 46, largo)), {
+      metodo: v.getUint16(p + 10, true), tam: v.getUint32(p + 20, true), pos: v.getUint32(p + 42, true),
+    });
+    p += 46 + largo + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return async nombre => {
+    const e = m.get(nombre);
+    if (!e) return null;
+    const ini = e.pos + 30 + v.getUint16(e.pos + 26, true) + v.getUint16(e.pos + 28, true);
+    const b = new Uint8Array(buf, ini, e.tam);
+    return new DOMParser().parseFromString(texto(e.metodo ? await inflar(b) : b), 'application/xml');
+  };
+}
+
+const todos = (n, t) => [...n.getElementsByTagNameNS('*', t)];
+const columna = r => [...r.replace(/\d/g, '')].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
+
+async function leerXlsx(buf, pestanas) {
+  const abrir = indice(buf), libro = await abrir('xl/workbook.xml');
+  if (!libro) throw new Error('El archivo no es una planilla .xlsx');
+  const rels = {};
+  for (const r of todos(await abrir('xl/_rels/workbook.xml.rels'), 'Relationship')) rels[r.getAttribute('Id')] = r.getAttribute('Target');
+  const ss = await abrir('xl/sharedStrings.xml');
+  const cad = ss ? todos(ss, 'si').map(s => todos(s, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')) : [];
+  const res = {};
+  for (const h of todos(libro, 'sheet')) {
+    const nombre = h.getAttribute('name');
+    if (!pestanas.includes(nombre)) continue;
+    const id = h.getAttributeNS('http:/\/schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const destino = rels[id], x = await abrir(destino.startsWith('/') ? destino.slice(1) : 'xl/' + destino);
+    res[nombre] = todos(x, 'row').map(f => {
+      const fila = [];
+      for (const c of todos(f, 'c')) {
+        const t = c.getAttribute('t'), v = todos(c, 'v')[0], ref = c.getAttribute('r');
+        let val = '';
+        if (t === 'inlineStr') val = todos(c, 't').map(y => y.textContent).join('');
+        else if (v) val = t === 's' ? cad[+v.textContent] : t === 'str' || t === 'e' ? v.textContent : t === 'b' ? v.textContent === '1' : Number(v.textContent);
+        fila[ref ? columna(ref) : fila.length] = val;
+      }
+      return Array.from(fila, y => (y === undefined ? '' : y));
+    });
+  }
+  return res;
+}
+
+return { leerXlsx };
+})();
+
+M['datos.js'] = (() => {
+/** Guardado en el dispositivo, importación, respaldo y exportación. */
+const { validar, desdeTablas } = M['tablas.js'];
+const { leerXlsx } = M['xlsx.js'];
+
+const CLAVE = 'semaforos-proyectos';
+
+function abrir() {
+  try { const t = localStorage.getItem(CLAVE); return t ? validar(JSON.parse(t)) : null; } catch { return null; }
+}
+function guardar(d) {
+  try { localStorage.setItem(CLAVE, JSON.stringify(d)); return true; } catch { return false; }
+}
+function olvidar() { try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ } }
+
+
+
+/** Convierte la planilla "Semáforos de proyectos" (descargada como .xlsx) en datos de la aplicación. */
+async function importarPlanilla(buf) {
+  const nombres = ['Parametros', 'Proyectos', 'Estudiantes', 'Semanal', 'GitHub', 'Liderazgo', 'Eval360'];
+  const h = await leerXlsx(buf, nombres), falta = nombres.filter(k => !h[k]);
+  if (falta.length) throw new Error('A la planilla le faltan estas pestañas: ' + falta.join(', '));
+  return desdeTablas(h);
+}
+
+function descargar(nombre, contenido, tipo) {
+  const a = document.createElement('a'), u = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+  a.href = u; a.download = nombre; a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+
+
+return { validar: M['tablas.js'].validar, limpiarDni: M['tablas.js'].limpiarDni, leerPersona: M['tablas.js'].leerPersona, csv: M['tablas.js'].csv, abrir, guardar, olvidar, importarPlanilla, descargar };
+})();
+
+M['github.js'] = (() => {
+/** Consulta los repositorios. Cuenta commits sin fusiones ni bots y PR integrados que aprobó otra persona. */
+const MAX_RAMAS = 30;
+
+const limpiarRepo = r => String(r || '').trim().replace(/^https?:[/]{2}(www\.)?github\.com[/]/i, '').replace(/^([^/\s]+\/[^/\s]+)\/.*$/, '$1').replace(/(\.git)?\/*$/, '');
+
+async function paginas(ruta, token, seguir) {
+  const headers = { Accept: 'application/vnd.github+json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  let todo = [];
+  for (let n = 1; ; n++) {
+    let r;
+    try {
+      r = await fetch('https:/\/api.github.com' + ruta + (ruta.includes('?') ? '&' : '?') + 'per_page=100&page=' + n, { headers, cache: 'no-store' });
+    } catch { throw new Error('No hay conexión con GitHub'); }
+    if (r.status === 409) return [];
+    if (r.status === 401) throw new Error('GitHub no aceptó la clave');
+    if (r.status === 404) throw new Error('El repositorio no existe o es privado');
+    if (r.status === 403 || r.status === 429) throw Object.assign(new Error('GitHub limitó las consultas. Probá más tarde o usá una clave de solo lectura'), { cortar: true });
+    if (!r.ok) throw new Error('GitHub respondió con el error ' + r.status);
+    const d = await r.json();
+    todo = todo.concat(seguir ? d.filter(seguir) : d);
+    if (d.length < 100 || (seguir && !seguir(d[d.length - 1]))) return todo;
+  }
+}
+
+async function contar(repo, desde, hasta, token) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('El repositorio debe escribirse como usuario/repositorio');
+  const base = '/repos/' + repo, vistos = new Set(), commits = {}, pr = {};
+  const ramas = await paginas(base + '/branches', token);
+  if (ramas.length > MAX_RAMAS) throw new Error(`Tiene más de ${MAX_RAMAS} ramas: hay que contarlo a mano`);
+  for (const b of ramas) {
+    const lista = await paginas(`${base}/commits?sha=${encodeURIComponent(b.name)}&since=${desde.toISOString()}&until=${new Date(hasta - 1000).toISOString()}`, token);
+    for (const x of lista) {
+      if (vistos.has(x.sha) || x.parents.length > 1 || x.author?.type === 'Bot') continue;
+      vistos.add(x.sha);
+      const u = (x.author?.login || x.commit.author?.email || 'desconocido').toLowerCase();
+      commits[u] = (commits[u] || 0) + 1;
+    }
+  }
+  for (const x of await paginas(base + '/pulls?state=closed&sort=updated&direction=desc', token, y => new Date(y.updated_at) >= desde)) {
+    if (!x.merged_at || !x.user || x.user.type === 'Bot') continue;
+    const m = new Date(x.merged_at);
+    if (m < desde || m >= hasta) continue;
+    const autor = x.user.login.toLowerCase();
+    const rev = await paginas(`${base}/pulls/${x.number}/reviews`, token);
+    if (rev.some(r => r.state === 'APPROVED' && r.user && r.user.type !== 'Bot' && r.user.login.toLowerCase() !== autor)) pr[autor] = (pr[autor] || 0) + 1;
+  }
+  return { commits, pr };
+}
+
+return { limpiarRepo, contar };
+})();
+
+M['textos.js'] = (() => {
+/** Mensajes para estudiantes, sin colores, notas ni datos de terceros. Pedidos para un asistente de IA, sin nombres ni DNI. */
+function mensaje(motivo, nombre = '') {
+  const t = /bloqueo/i.test(motivo) ? 'Vi que marcaste un bloqueo. ¿Me contás qué probaste hasta ahora? Buscamos un momento para verlo.'
+    : /informe/i.test(motivo) ? 'No encontré tu informe de la semana. Si lo enviaste, avisame. Si no pudiste, contame qué pasó.'
+    : /acceso|datos/i.test(motivo) ? 'No pude abrir el repositorio o me falta un dato para ver tu avance. ¿Podés revisar los permisos y tu usuario?'
+    : /meta/i.test(motivo) ? 'Veo avances tuyos, aunque vienen por debajo de lo que acordamos. ¿Cómo lo ves? ¿Hay algo que te esté frenando?'
+    : /sin aportes/i.test(motivo) ? 'No veo avances tuyos en el último tiempo y quería saber cómo estás. Si algo te traba, lo vemos. Si hiciste algo que no quedó registrado, contame y lo sumamos.'
+    : /al día/i.test(motivo) ? 'Quería contarte que venís al día con el proyecto. ¿Hay algo en lo que te gustaría avanzar o que quieras revisar?'
+    : 'Quería saber cómo venís con el proyecto y cómo se están organizando en el equipo. ¿Lo charlamos esta semana?';
+  return `Hola${nombre ? ', ' + nombre : ''}:\n\n${t}\n\nSaludos`;
+}
+const reglas = 'No supongas causas personales. No propongas ni opines sobre la nota. Usá solo los códigos.';
+const pedidoIndividual = f => `Esta es la ficha de un estudiante, sin nombre, DNI ni correo.\n\n${f}\n\nPrepará una entrevista de diez minutos:\n1. Resumí en tres líneas qué muestran los datos.\n2. Decime qué no puede saberse con ellos.\n3. Proponé cuatro preguntas abiertas, de la más general a la más específica.\n4. Si hay un bloqueo, sugerí un primer paso para destrabarlo.\n${reglas}`;
+const pedidoGrupal = f => `Esta es la ficha de un equipo de proyecto.\n\n${f}\n\n1. Describí cómo se reparte el trabajo según los datos.\n2. Señalá qué habría que comprobar en el repositorio.\n3. Proponé una agenda de veinte minutos para reunirme con el equipo, con un acuerdo concreto al final.\n${reglas}`;
+
+return { mensaje, pedidoIndividual, pedidoGrupal };
+})();
+
+M['nube.js'] = (() => {
+/** Conexión con la planilla cuando la aplicación se abre dentro de Google. En la versión web, EN_GOOGLE es falso. */
+const { desdeTablas, aTablas, diferencias } = M['tablas.js'];
+const EN_GOOGLE = !!globalThis.google?.script?.run;
+let base = null, reloj = 0, enCurso = false, alCambiar = () => {}, actual = null;
+const llamar = (f, ...a) => new Promise((si, no) => google.script.run.withSuccessHandler(si).withFailureHandler(e => no(new Error(String(e.message || e).replace(/^(Exception|Error|ScriptError): /, '')))) [f](...a));
+const observar = f => { alCambiar = f; };
+const pendiente = () => enCurso || !!reloj;
+
+async function leerNube() {
+  const r = await llamar('panelLeer'), d = desdeTablas(r.tablas);
+  base = structuredClone(aTablas(d));
+  return { d, info: r };
+}
+/** Junta los cambios y envía solo las filas distintas. Si falla, los conserva y vuelve a intentar. */
+function guardarNube(d) {
+  actual = d; clearTimeout(reloj); alCambiar('Guardando…');
+  reloj = setTimeout(enviar, 1200);
+}
+async function enviar() {
+  reloj = 0;
+  if (enCurso) { reloj = setTimeout(enviar, 800); return; }
+  const ahora = structuredClone(aTablas(actual)), cambios = diferencias(base, ahora);
+  if (!Object.keys(cambios).length) return alCambiar('Guardado');
+  enCurso = true;
+  try { await llamar('panelGuardar', cambios); base = ahora; enCurso = false; alCambiar(reloj ? 'Guardando…' : 'Guardado'); }
+  catch { enCurso = false; alCambiar('Sin guardar. Reintentando…'); if (!reloj) reloj = setTimeout(enviar, 8000); }
+}
+async function esperarGuardado() {
+  for (let i = 0; pendiente() && i < 100; i++) await new Promise(r => setTimeout(r, 300));
+  if (pendiente()) throw new Error('No se pudieron guardar tus cambios');
+}
+
+return { EN_GOOGLE, llamar, observar, pendiente, leerNube, guardarNube, esperarGuardado };
+})();
+
+M['app.js'] = (() => {
+const { calcular, controlar, vacio, SEMANAS } = M['motor.js'];
+const { abrir, guardar, olvidar, validar, importarPlanilla, leerPersona, limpiarDni, descargar, csv } = M['datos.js'];
+const { contar, limpiarRepo } = M['github.js'];
+const { EN_GOOGLE, llamar, observar, pendiente, leerNube, guardarNube, esperarGuardado } = M['nube.js'];
+const { mensaje, pedidoIndividual, pedidoGrupal } = M['textos.js'];
+
+const $ = s => document.querySelector(s), vista = $('#vista');
+let d = EN_GOOGLE ? null : abrir(), nube = null, fallo = '', com = '', rutaNube = '#/semana', ver = d?.param.act, token = '', instalar = null, memoria = false;
+
+/* ---------- Utilidades ---------- */
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (v, k = 2) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('es-AR', { minimumFractionDigits: k, maximumFractionDigits: k }));
+const pct = v => (v === null || v === undefined ? '—' : Math.round(v * 100) + ' %');
+const luz = (e, c = '', t = '') => `<span class="luz ${e} ${c}" role="img" aria-label="${esc(t + e)}" title="${esc(t + e)}">${e === 'Pendiente' ? '?' : e[0]}</span>`;
+const url = v => { try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
+const ruta = (...p) => '#/' + p.map(encodeURIComponent).join('/');
+const leerNum = v => { const t = String(v).trim().replace(',', '.'); return t === '' || !Number.isFinite(+t) ? null : +t; };
+const limita = (v, a, b) => (v === null ? null : Math.min(b, Math.max(a, v)));
+const fecha = w => { if (!d.param.lunes) return ''; const f = new Date(d.param.lunes + 'T00:00:00'); f.setDate(f.getDate() + (w - 1) * 7); return f; };
+const dia = f => (f ? f.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : '');
+const ficha = c => d.estudiantes.find(s => s.est === c) || { est: c };
+const nom = c => { const s = ficha(c); return [s.apellido, s.nombre].filter(Boolean).join(', ') || c; };
+const verDni = v => (/^\d{7,8}$/.test(v || '') ? v.replace(/\B(?=(\d{3})+$)/g, '.') : v || '');
+const porNombre = (a, b) => nom(a.est).localeCompare(nom(b.est), 'es');
+/** Quita nombres, DNI y usuarios de un texto antes de llevarlo a un asistente de IA. */
+function sinNombres(t) {
+  for (const s of d.estudiantes) for (const v of [s.dni, verDni(s.dni), [s.nombre, s.apellido].filter(Boolean).join(' '), [s.apellido, s.nombre].filter(Boolean).join(' '), s.usuario, s.apellido, s.nombre, ...`${s.apellido} ${s.nombre}`.split(' ')])
+    if (v && v.length > 2) t = t.replace(new RegExp('(?<![\\p{L}\\d])' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\d])', 'giu'), s.est);
+  return t;
+}
+const orden = { Rojo: 0, Amarillo: 1, Pendiente: 2, Verde: 3 };
+
+function avisar(texto, boton, accion) {
+  const c = document.createElement('div');
+  c.textContent = texto;
+  if (boton) { const b = document.createElement('button'); b.textContent = boton; b.onclick = () => { c.remove(); accion(); }; c.append(b); }
+  $('#avisos').replaceChildren(c);
+  if (accion !== recargar) setTimeout(() => c.remove(), boton ? 9000 : 4500);
+}
+const recargar = () => location.reload();
+/* Dentro de Google la dirección no se puede usar para navegar: la ruta se guarda en memoria */
+const rutaActual = () => (EN_GOOGLE ? rutaNube : location.hash);
+function ir(r) { if (!EN_GOOGLE) { location.hash = r; return; } rutaNube = r; pintar(); scrollTo(0, 0); vista.focus({ preventScroll: true }); }
+function salvar() {
+  if (EN_GOOGLE) return guardarNube(d);
+  if (guardar(d)) return;
+  if (!memoria) { memoria = true; avisar('Este navegador no permite guardar. Descargá un respaldo antes de cerrar.'); }
+}
+async function copiar(t) {
+  try { await navigator.clipboard.writeText(t); avisar('Copiado.'); } catch {
+    const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select();
+    const bien = document.execCommand('copy'); a.remove(); avisar(bien ? 'Copiado.' : 'No se pudo copiar. Seleccioná el texto a mano.');
+  }
+}
+const hoy = () => new Date().toLocaleDateString('sv-SE');
+function reemplazar(nuevo, texto) {
+  const antes = d;
+  d = nuevo; ver = d.param.act; salvar(); ir('#/semana'); pintar();
+  avisar(texto, antes ? 'Deshacer' : '', () => { d = antes; ver = d.param.act; salvar(); pintar(); });
+}
+
+/* ---------- Pantallas ---------- */
+const bienvenida = () => `<h1>Seguí a cada equipo y a cada estudiante</h1>
+<p style="margin-top:12px">Un semáforo semanal muestra a quién conviene acercarse. Al cierre, la aplicación sugiere una nota grupal y una individual, con la cuenta a la vista. La nota la decidís vos.</p>
+<div class="inicio">
+<button data-a="ejemplo"><b>Ver un ejemplo</b><small>Seis equipos ficticios para probar todo.</small></button>
+<button data-a="nuevo"><b>Empezar mi curso</b><small>Cargás los equipos y la lista de estudiantes.</small></button>
+<button data-a="elegir-xlsx"><b>Traer mi planilla</b><small>El archivo .xlsx de «Semáforos de proyectos».</small></button>
+<button data-a="elegir-json"><b>Abrir un respaldo</b><small>Un archivo guardado desde esta aplicación.</small></button></div>
+<section><h2>Dónde quedan los datos</h2><p>En este dispositivo. No se envían a ningún servidor. Como incluyen nombres y DNI, usá un dispositivo tuyo, con clave, y guardá los respaldos en un lugar privado.</p></section>`;
+
+const comisiones = () => [...new Set(d.proyectos.map(e => e.comision).filter(Boolean))];
+const deCom = e => !com || e.comision === com;
+const filtro = () => { const c = comisiones(); if (!c.includes(com)) com = ''; return c.length < 2 ? '' : `<label>Comisión<select id="com"><option value="">Todas</option>${c.map(x => `<option ${x === com ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`; };
+const cargando = () => fallo ? `<h1>No se pudo abrir la planilla</h1><p style="margin-top:12px">${esc(fallo)}</p><button class="fuerte" data-a="releer">Reintentar</button>` : '<h1>Abriendo tu planilla…</h1>';
+const franja = () => (d.ejemplo ? `<div class="franja"><p><b>Estás viendo datos ficticios.</b> Podés cambiar lo que quieras.</p><button data-a="nuevo">Empezar mi curso</button><button data-a="elegir-xlsx">Traer mi planilla</button></div>` : '');
+
+const pasos = () => `<div class="pasos"><button data-a="sem" data-v="-1" aria-label="Semana anterior" ${ver <= d.param.ini ? 'disabled' : ''}>‹</button><button data-a="sem" data-v="1" aria-label="Semana siguiente" ${ver >= d.param.ini + SEMANAS - 1 ? 'disabled' : ''}>›</button></div>`;
+
+function pSemana() {
+  if (!d.proyectos.length && EN_GOOGLE) return `<h1>Tu planilla está lista</h1><p style="margin-top:12px">Falta traer los equipos.</p><a class="boton fuerte" href="#/cargar/archivos">Traer equipos</a>`;
+  if (!d.proyectos.length) return `${franja()}<h1>Tu curso está vacío</h1><p style="margin-top:12px">Empezá por los equipos y sus integrantes. Podés pegar la lista desde una planilla.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a>`;
+  const f0 = filtro(), r = calcular(d, ver), eq = Object.values(r.equipos).filter(deCom), mirar = Object.values(r.estudiantes).filter(x => x.estado !== 'Verde' && deCom(r.equipos[x.equipo] || {})).sort((a, b) => orden[a.estado] - orden[b.estado] || a.equipo.localeCompare(b.equipo) || porNombre(a, b));
+  const f = fecha(ver), act = d.param.act;
+  return `${franja()}<div class="cab"><div><h1>Semana ${ver}</h1><p class="suave" style="margin:4px 0 0">${f ? 'Desde el lunes ' + dia(f) + '. ' : ''}${ver === act ? 'Es la semana actual del curso.' : `La semana actual es la ${act}.`}</p></div>${f0}${pasos()}
+${ver !== act ? `<button data-a="fijar">Marcarla como actual</button>` : `<a class="boton" href="#/cargar/semana">Cargar la semana</a>`}</div>
+<section><h2>${mirar.length ? `${mirar.length} ${mirar.length === 1 ? 'persona' : 'personas'} para mirar` : 'Nadie necesita atención especial'}</h2><p class="suave">${mirar.length ? 'El color es un motivo para conversar, no una sanción.' : 'Todo el curso está al día según los datos cargados.'}</p>
+${mirar.length ? `<ul class="lista">${mirar.map(x => `<li><a href="${ruta('estudiante', x.est)}">${luz(x.estado)}<span><b>${esc(nom(x.est))}</b> <span class="suave">${esc(x.equipo)}</span><br>${esc(x.motivo)}</span><span class="der suave">${x.commits} commits, ${x.pr} PR</span></a></li>`).join('')}</ul>` : ''}</section>
+<section><h2>Equipos</h2><ul class="lista">${eq.map(e => `<li><a href="${ruta('equipo', e.equipo)}">${luz(e.estado)}<span><b>${esc(e.equipo)}</b> <span class="suave">${esc(e.proyecto)}</span><br><span class="luces">${e.integrantes.map(x => luz(x.estado, 'c', nom(x.est) + ': ')).join('')}</span></span><span class="der suave">${e.informes} de ${e.integrantes.length} informes${e.bloqueos ? `<br>${e.bloqueos} con bloqueo` : ''}</span></a></li>`).join('')}</ul></section>`;
+}
+
+const historia = (m, titulo) => {
+  const ws = m[0]?.filas.map(f => f.semana) || [];
+  return `<div class="desliza"><table><thead><tr><th scope="col">${titulo}</th>${ws.map(w => `<th scope="col" class="cen">S${w}</th>`).join('')}<th scope="col">Commits</th><th scope="col">PR</th><th scope="col">Cumplimiento</th></tr></thead><tbody>${[...m].sort(porNombre).map(x => `<tr><td class="quien"><a href="${ruta('estudiante', x.est)}">${esc(nom(x.est))}</a></td>${x.filas.map(f => `<td class="cen">${luz(f.estado, 'c', `Semana ${f.semana}: `)}</td>`).join('')}<td>${x.commits}</td><td>${x.pr}</td><td>${pct(x.cumplimiento)}</td></tr>`).join('')}</tbody></table></div>`;
+};
+
+function fichaEquipo(e) {
+  const max = Math.max(0, ...e.integrantes.map(x => x.commits));
+  return [`Equipo: ${e.equipo}. Proyecto: ${e.proyecto}. Semana ${ver}. Estado: ${e.estado}.`, `Informes: ${e.informes} de ${e.integrantes.length}. Bloqueos: ${e.bloqueos}. Mayor concentración de commits: ${e.commits ? Math.round(max / e.commits * 100) + ' % en una cuenta' : 'sin commits'}.`,
+    ...e.integrantes.map(x => `- ${x.est}: ${x.estado}, ${x.motivo.toLowerCase()}; ${x.commits} commits, ${x.pr} PR aprobados, cumplimiento ${pct(x.cumplimiento)}.`)].join('\n');
+}
+
+function pEquipo(id) {
+  const r = calcular(d, ver), e = r.equipos[id];
+  if (!e) return noEsta('ese equipo');
+  const links = [['Repositorio', e.repo ? 'https:/\/github.com/' + limpiarRepo(e.repo) : ''], ['Tablero', e.tablero], ['Diseño', e.diseno], ['Aplicación', e.produccion]].filter(x => url(x[1]));
+  return `<a class="volver" href="#/semana">‹ Semana ${ver}</a><div class="cab">${luz(e.estado, 'g')}<div><h1>${esc(id)}</h1><p class="suave" style="margin:4px 0 0">${esc(e.proyecto)}${e.comision ? ' · ' + esc(e.comision) : ''} · Lidera ${esc(e.lider ? nom(e.lider) : 'nadie todavía')}</p></div>${pasos()}</div>
+${links.length ? `<p class="fila" style="margin-top:16px">${links.map(([t, u]) => `<a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${t}</a>`).join('')}</p>` : ''}
+<section><h2>Integrantes</h2>${e.integrantes.length ? historia(e.integrantes, 'Estudiante') : '<p>Todavía no hay integrantes. <a href="#/cargar/equipos">Agregalos</a>.</p>'}
+<p class="fila" style="margin-top:16px"><button data-a="ia-equipo" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button><a class="boton" href="${ruta('cargar', 'pares', id)}">Cargar evaluación 360</a></p></section>
+<section><h2>Nota grupal</h2><p class="suave">La colaboración sale de los aportes hasta la semana ${ver}. Las otras cuatro partes las ponés vos.</p>
+<form class="campos" data-f="notas" data-v="${esc(id)}">${[['tecnica', 'Técnica', 4], ['gestion', 'Gestión', 2], ['reflexion', 'Reflexión', 0.5], ['defensa', 'Defensa', 1]].map(([k, t, m]) => `<label>${t} <small>de 0 a ${nf(m, m % 1 ? 1 : 0)}</small><input inputmode="decimal" name="${k}" data-m="${m}" value="${e[k] === null ? '' : String(e[k]).replace('.', ',')}"></label>`).join('')}</form>
+<dl class="datos"><div><dt>Colaboración, de 0 a 2,5</dt><dd id="ng-c">${nf(e.colaboracion)}</dd></div><div><dt>Nota grupal sugerida</dt><dd id="ng">${nf(e.nota)}</dd></div></dl>
+<p class="suave" id="ng-t" style="margin-top:8px">${faltaGrupal(e)}</p></section>`;
+}
+const faltaGrupal = e => (e.nota !== null ? '' : e.pendientes ? 'Hay integrantes con datos pendientes. Mientras falten, no se sugiere una nota.' : 'Falta completar alguna de las partes.');
+
+function fichaPersona(x) {
+  const inf = d.semanal.filter(i => i.est === x.est && i.semana <= ver).sort((a, b) => a.semana - b.semana).slice(-3);
+  return [`Código: ${x.est}. Equipo: ${x.equipo}. Semana ${ver}. Estado: ${x.estado}. Motivo: ${x.motivo}.`, `Historia: ${x.filas.map(f => `S${f.semana} ${f.estado}`).join(', ')}.`,
+    `Aportes: ${x.commits} commits y ${x.pr} PR aprobados. Cumplimiento: ${pct(x.cumplimiento)}. Informes: ${x.filas.filter(f => f.informe).length} de ${x.filas.length}. Liderazgo, promedio: ${nf(x.lider, 1)}.`,
+    ...inf.map(i => `Informe de la semana ${i.semana}: ${i.hice || 'sin detalle'}.${i.bloqueo ? ` Bloqueo: ${i.detalle || 'sin detalle'}.` : ''}${i.proximo ? ` Próximo paso: ${i.proximo}.` : ''}`)].join('\n');
+}
+
+function pPersona(id) {
+  const x = calcular(d, ver).estudiantes[id];
+  if (!x) return noEsta('ese estudiante');
+  const s = ficha(id), p = d.param, inf = d.semanal.filter(i => i.est === id && i.semana <= ver).sort((a, b) => b.semana - a.semana), dec = d.decisiones[id];
+  const filas = [['Evaluación de pares', p.pP, x.pares, x.evaluaciones + ' evaluaciones'], ['Contribución', p.pG, x.contribucion, `${x.commits} commits, ${x.pr} PR`], ['Reparto del esfuerzo', p.pE, x.esfuerzo, x.esfuerzoPct === null ? '' : `le asignan ${nf(x.esfuerzoPct, 0)} de 100`], ['Liderazgo', p.pL, x.lider, x.lider === null ? 'su peso se reparte' : '']];
+  return `<a class="volver" href="${ruta('equipo', x.equipo)}">‹ ${esc(x.equipo)}</a><div class="cab">${luz(x.estado, 'g')}<div><h1>${esc(nom(id))}</h1><p class="suave" style="margin:4px 0 0">${s.dni ? 'DNI ' + esc(verDni(s.dni)) : 'Sin DNI cargado'} · Código ${esc(id)}${s.usuario ? ' · GitHub: ' + esc(s.usuario) : ''}</p><p style="margin:4px 0 0">${esc(x.motivo)}</p></div>${pasos()}</div>
+<section><h2>Semana a semana</h2>${historia([x], 'Estudiante')}
+<dl class="datos"><div><dt>Informes</dt><dd>${x.filas.filter(f => f.informe).length} de ${x.filas.length}</dd></div><div><dt>Liderazgo, de 1 a 5</dt><dd>${nf(x.lider, 1)}</dd></div><div><dt>Rol</dt><dd style="font-size:1.0625rem">${esc(x.rol || '—')}</dd></div></dl></section>
+<section><h2>Últimos informes</h2>${inf.slice(0, 3).map(i => `<blockquote><b>Semana ${i.semana}</b><br>${esc(i.hice || 'Entregado, sin detalle.')}${i.bloqueo ? `<br><b>Bloqueo:</b> ${esc(i.detalle || 'sin detalle')}` : ''}${i.proximo ? `<br>Próximo paso: ${esc(i.proximo)}` : ''}${url(i.enlace) ? `<br><a href="${esc(url(i.enlace))}" target="_blank" rel="noopener noreferrer">Ver evidencia</a>` : ''}</blockquote>`).join('') || '<p class="suave">Todavía no hay informes.</p>'}</section>
+<section><h2>Acercarse</h2><p class="suave">Leé el mensaje y cambialo antes de enviarlo.</p><textarea id="msj" aria-label="Mensaje">${esc(mensaje(x.motivo, s.nombre))}</textarea>
+<p class="fila" style="margin-top:10px"><button data-a="correo" data-v="${esc(id)}">Abrir en el correo</button><button data-a="copiar-msj">Copiar mensaje</button><button data-a="ia-persona" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button></p><p class="suave" style="margin-top:10px">La ficha lleva el código en lugar del nombre y el DNI. Revisala antes de pegarla.</p></section>
+<section><h2>Nota individual</h2><p class="suave">Con los datos hasta la semana ${ver}.${x.revisar ? ` <b>${esc(x.revisar)}.</b>` : ''}</p>
+<div class="cuenta"><div class="desliza" style="margin:0"><table><thead><tr><th scope="col">Componente</th><th scope="col">Peso</th><th scope="col">Valor, de 1 a 5</th><th scope="col" class="izq">Detalle</th></tr></thead><tbody>${filas.map(f => `<tr><td>${f[0]}</td><td>${pct(f[1])}</td><td>${nf(f[2])}</td><td class="izq">${esc(f[3])}</td></tr>`).join('')}</tbody></table></div>
+<p style="margin:14px 0 0">${x.sugerida === null ? 'No hay nota sugerida: falta algún dato.' : `Puntaje ${nf(x.puntaje)} → factor ${nf(x.factor)}. Nota grupal ${nf(x.notaGrupal)} × ${nf(x.factor)} = <b style="font-size:1.375rem">${nf(x.sugerida)}</b> sugerida.`}</p></div>
+<form class="campos" data-f="decision" data-v="${esc(id)}" style="margin-top:16px"><label>Tu nota <small>de 0 a 10</small><input inputmode="decimal" name="nota" value="${dec ? String(dec.nota).replace('.', ',') : ''}"></label><label style="grid-column:span 2">Fundamento <small>obligatorio si cambia la sugerida</small><input name="fundamento" value="${esc(dec?.fundamento || '')}"></label><button class="fuerte">Registrar decisión</button></form>
+${dec ? `<p class="suave" style="margin-top:8px">Registrada el ${esc(dec.fecha.split('-').reverse().join('/'))}, con datos hasta la semana ${dec.corte}. <button data-a="quitar-dec" data-v="${esc(id)}">Quitar</button></p>` : ''}</section>`;
+}
+
+function pCierre() {
+  const f0 = filtro(), r = calcular(d, ver), eq = Object.values(r.equipos).filter(deCom), m = eq.flatMap(e => e.integrantes);
+  const listas = m.filter(x => d.decisiones[x.est]).length;
+  return `${franja()}<div class="cab"><div><h1>Cierre</h1><p class="suave" style="margin:4px 0 0">Con datos hasta la semana ${ver}. ${listas} de ${m.length} notas decididas.</p></div>${f0}${pasos()}<button data-a="csv" ${m.length ? '' : 'disabled'}>Descargar notas</button></div>
+${eq.map(e => `<section><h2>${luz(e.colorNota, 'c')} <a href="${ruta('equipo', e.equipo)}">${esc(e.equipo)}</a></h2><p class="suave">Nota grupal sugerida: <b>${nf(e.nota)}</b>. ${faltaGrupal(e)}</p>${e.integrantes.length ? `<div class="desliza"><table><thead><tr><th scope="col">Estudiante</th><th scope="col">DNI</th><th scope="col">Contribución</th><th scope="col">Pares</th><th scope="col">Esfuerzo</th><th scope="col">Liderazgo</th><th scope="col">Factor</th><th scope="col">Sugerida</th><th scope="col">Decidida</th><th scope="col" class="izq">Para revisar</th></tr></thead><tbody>${[...e.integrantes].sort(porNombre).map(x => `<tr><td class="quien">${luz(x.colorNota, 'c')} <a href="${ruta('estudiante', x.est)}">${esc(nom(x.est))}</a></td><td>${esc(verDni(ficha(x.est).dni))}</td><td>${nf(x.contribucion, 1)}</td><td>${nf(x.pares, 1)}</td><td>${nf(x.esfuerzo, 1)}</td><td>${nf(x.lider, 1)}</td><td>${nf(x.factor)}</td><td>${nf(x.sugerida)}</td><td><b>${nf(d.decisiones[x.est]?.nota)}</b></td><td class="izq">${esc(x.revisar)}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`).join('') || '<p style="margin-top:20px">Todavía no hay equipos.</p>'}`;
+}
+
+/* ---------- Carga ---------- */
+const partes = a => `<h1>Cargar datos</h1><div class="partes" role="navigation" aria-label="Tipo de datos">${[['equipos', 'Equipos'], ['semana', 'Semana'], ['github', 'GitHub'], ['pares', 'Evaluación 360'], ['archivos', EN_GOOGLE ? 'Planilla' : 'Archivos']].map(([k, t]) => `<a href="#/cargar/${k}" ${k === a ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>`;
+const elegir = (id, sel, nombre = 'Equipo') => `<label style="max-width:320px">${nombre}<select id="${id}">${d.proyectos.map(e => `<option value="${esc(e.equipo)}" ${e.equipo === sel ? 'selected' : ''}>${esc(e.equipo)}${e.proyecto ? ' · ' + esc(e.proyecto) : ''}</option>`).join('')}</select></label>`;
+let eqSel = '', evSel = '';
+
+function cEquipos() {
+  const a = controlar(d);
+  return `<section><h2>Agregar un equipo</h2><form data-f="equipo" class="campos"><label>Nombre del equipo<input name="equipo" required maxlength="40"></label><label>Proyecto<input name="proyecto" maxlength="80"></label><label>Repositorio <small>usuario/repositorio</small><input name="repo" autocapitalize="off"></label><label style="grid-column:1/-1">Integrantes <small>Uno por línea: apellido, nombre, DNI, usuario de GitHub. Podés pegar esas columnas desde una planilla. El primero queda como líder.</small><textarea name="gente" placeholder="Apellido, Nombre, 12345678, usuario1&#10;Apellido, Nombre, 23456789, usuario2" autocapitalize="off"></textarea></label><button class="fuerte">Agregar equipo</button></form></section>
+${a.length && d.proyectos.length ? `<section><h2>Para corregir</h2><ul class="simple">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
+${d.estudiantes.some(s => !s.apellido || !s.nombre || !s.dni) ? `<section><h2>Completar nombres y DNI</h2><form data-f="nombres"><label>Lista <small>Uno por línea: código, apellido, nombre, DNI.</small><textarea name="lista" required placeholder="${esc(d.estudiantes.find(s => !s.apellido || !s.nombre || !s.dni).est)}, Apellido, Nombre, 12345678"></textarea></label><button class="fuerte" style="margin-top:12px">Completar</button></form></section>` : ''}
+<section><h2>Equipos cargados</h2>${d.proyectos.map((e, i) => { const m = d.estudiantes.filter(s => s.equipo === e.equipo); return `<details><summary>${esc(e.equipo)} <span class="suave">${m.length} ${m.length === 1 ? 'integrante' : 'integrantes'}</span></summary><div><form class="campos" data-f="editar" data-v="${i}">${[['proyecto', 'Proyecto'], ['comision', 'Comisión'], ['repo', 'Repositorio'], ['tablero', 'Enlace al tablero'], ['diseno', 'Enlace al diseño'], ['produccion', 'Enlace a la aplicación']].map(([k, t]) => `<label>${t}<input name="${k}" value="${esc(e[k])}"></label>`).join('')}<label>Líder<select name="lider"><option value=""></option>${m.map(s => `<option value="${esc(s.est)}" ${s.est === e.lider ? 'selected' : ''}>${esc(nom(s.est))}</option>`).join('')}</select></label></form>
+<div class="desliza"><table><thead><tr><th scope="col">Código</th><th scope="col" class="izq">Apellido</th><th scope="col" class="izq">Nombre</th><th scope="col" class="izq">DNI</th><th scope="col" class="izq">Usuario de GitHub</th><th></th></tr></thead><tbody>${m.map(s => `<tr><td>${esc(s.est)}</td>${[['apellido', 'Apellido'], ['nombre', 'Nombre'], ['dni', 'DNI'], ['usuario', 'Usuario']].map(([k, t]) => `<td class="izq"><input class="medio" data-c="${k}" data-v="${esc(s.est)}" value="${esc(k === 'dni' ? verDni(s.dni) : s[k])}" aria-label="${t} de ${esc(s.est)}" ${k === 'usuario' ? 'autocapitalize="off"' : ''}></td>`).join('')}<td><button class="peligro" data-a="borrar-est" data-v="${esc(s.est)}">Quitar</button></td></tr>`).join('')}</tbody></table></div>
+<form class="fila" data-f="sumar" data-v="${esc(e.equipo)}" style="margin:12px 0"><input name="linea" placeholder="Apellido, Nombre, DNI, usuario de GitHub" aria-label="Nuevo integrante" style="flex:1 1 220px;width:auto" autocapitalize="off" required><button>Sumar integrante</button><button type="button" class="peligro" data-a="borrar-eq" data-v="${esc(e.equipo)}">Borrar equipo</button></form></div></details>`; }).join('') || '<p class="suave">Todavía no hay equipos.</p>'}</section>`;
+}
+
+function cSemana() {
+  if (!d.proyectos.length) return sinEquipos();
+  if (!d.proyectos.some(e => e.equipo === eqSel)) eqSel = d.proyectos[0].equipo;
+  const e = d.proyectos.find(x => x.equipo === eqSel), m = d.estudiantes.filter(s => s.equipo === eqSel).sort(porNombre);
+  return `<section><div class="cab"><div><h2>Semana ${ver}</h2><p class="suave" style="margin:0">Los cambios se guardan solos.</p></div>${pasos()}${elegir('eq-sem', eqSel)}</div>
+<div class="desliza"><table><thead><tr><th scope="col">Estudiante</th><th scope="col" class="cen">Pude revisar</th><th scope="col">Commits válidos</th><th scope="col">PR aprobados</th><th scope="col" class="cen">Envió informe</th><th scope="col" class="izq">Bloqueo</th><th scope="col">Liderazgo, 1 a 5</th></tr></thead><tbody>${m.map(s => {
+    const g = d.github.find(x => x.semana === ver && x.est === s.est), i = d.semanal.find(x => x.semana === ver && x.est === s.est);
+    const l = d.liderazgo.filter(x => x.semana === ver && x.evaluado === s.est && (s.est === e.lider ? x.evaluador !== s.est : x.evaluador === e.lider)), jefe = s.est === e.lider, varios = jefe && l.some(x => x.evaluador !== 'Equipo');
+    const a = (k, t) => `data-c="${k}" data-v="${esc(s.est)}" aria-label="${t} de ${esc(nom(s.est))}"`;
+    return `<tr><td class="quien">${esc(nom(s.est))}${jefe ? ' <span class="suave">líder</span>' : ''}</td><td class="cen"><input type="checkbox" ${a('acceso', 'Pude revisar los aportes')} ${g?.acceso ? 'checked' : ''}></td><td><input type="number" min="0" max="999" ${a('commits', 'Commits')} value="${g?.acceso ? g.commits : ''}"></td><td><input type="number" min="0" max="999" ${a('pr', 'PR aprobados')} value="${g?.acceso ? g.pr : ''}"></td><td class="cen"><input type="checkbox" ${a('informe', 'Informe')} ${i ? 'checked' : ''}></td><td class="izq"><input class="largo" ${a('bloqueo', 'Bloqueo')} value="${i?.bloqueo ? esc(i.detalle || 'Sí') : ''}" placeholder="Vacío si no hay"></td><td>${varios ? nf(l.reduce((x, y) => x + y.puntaje, 0) / l.length, 1) : `<input type="number" min="1" max="5" ${a('puntaje', 'Liderazgo')} value="${l[0]?.puntaje ?? ''}">`}</td></tr>`; }).join('')}</tbody></table></div>
+<p class="suave" style="margin-top:12px">Los commits válidos no incluyen fusiones ni bots. Un PR cuenta si lo aprobó otra persona. En «Liderazgo», quien lidera puntúa a su equipo, y el equipo a quien lidera.</p></section>`;
+}
+
+const cGithubNube = () => `<section><div class="cab"><div><h2>Traer los aportes de la semana ${ver}</h2><p class="suave" style="margin:0">${d.param.lunes ? 'Desde el lunes ' + dia(fecha(ver)) + '.' : 'Falta indicar el lunes de la semana 1 en <a href="#/ajustes">Ajustes</a>.'}</p></div>${pasos()}</div>
+<p style="margin-top:14px">Lee los repositorios desde Google y guarda el resultado en la planilla. Con muchos equipos puede tardar varios minutos y continúa sola aunque cierres el panel.</p><p class="suave">Con más de cinco equipos necesitás una clave de GitHub de solo lectura. Se guarda desde el menú Semáforos de la planilla.</p>
+<button class="fuerte" data-a="nube-github" ${d.param.lunes ? '' : 'disabled'}>Traer aportes</button><div id="res" role="status" style="margin-top:16px"></div></section>`;
+const cGithub = () => (!d.proyectos.length ? sinEquipos() : `<section><div class="cab"><div><h2>Traer los aportes de la semana ${ver}</h2><p class="suave" style="margin:0">${d.param.lunes ? `Del lunes ${dia(fecha(ver))} al domingo ${dia(new Date(+fecha(ver + 1) - 6e7))}.` : 'Falta indicar el lunes de la semana 1 en <a href="#/ajustes">Ajustes</a>.'}</p></div>${pasos()}</div>
+<p style="margin-top:14px">Cuenta commits sin fusiones ni bots, y PR integrados que aprobó otra persona. Reemplaza lo cargado para esta semana en los repositorios que pueda leer.</p>
+<details><summary>Repositorios privados o muchos equipos</summary><div><label>Clave de GitHub de solo lectura<input type="password" id="token" autocomplete="off" value="${esc(token)}"></label><p class="suave" style="margin-top:6px">Se usa solo mientras la aplicación está abierta. No se guarda ni entra en los respaldos. Creala con permiso de lectura y vencimiento corto.</p></div></details>
+<button class="fuerte" data-a="traer" ${d.param.lunes ? '' : 'disabled'}>Traer aportes</button><div id="res" role="status" style="margin-top:16px"></div></section>`);
+
+function cPares(id) {
+  if (!d.proyectos.length) return sinEquipos();
+  if (id) eqSel = id;
+  if (!d.proyectos.some(e => e.equipo === eqSel)) eqSel = d.proyectos[0].equipo;
+  const m = d.estudiantes.filter(s => s.equipo === eqSel);
+  if (!m.some(s => s.est === evSel)) evSel = m[0]?.est || '';
+  const v = x => d.eval360.find(y => y.evaluador === evSel && y.evaluado === x) || {};
+  return `<section><h2>Evaluación 360 del cierre</h2><p class="suave">Cada estudiante evalúa a sus compañeros de 1 a 5 y reparte 100 puntos de esfuerzo entre todo el equipo, incluida su propia parte.</p>
+<div class="campos">${elegir('eq-par', eqSel)}<label>Responde<select id="ev-par">${m.map(s => `<option value="${esc(s.est)}" ${s.est === evSel ? 'selected' : ''}>${esc(nom(s.est))}</option>`).join('')}</select></label></div>
+${m.length ? `<form data-f="pares"><div class="desliza"><table><thead><tr><th scope="col">Evalúa a</th><th scope="col">Cumplió</th><th scope="col">Calidad</th><th scope="col">Comunicación</th><th scope="col">Ayuda</th><th scope="col">Esfuerzo</th><th scope="col" class="izq">Un hecho concreto</th></tr></thead><tbody>${m.map(s => { const y = v(s.est), yo = s.est === evSel; return `<tr data-p="${esc(s.est)}"><td class="quien">${esc(nom(s.est))}${yo ? ' <span class="suave">su parte</span>' : ''}</td>${['cumplimiento', 'calidad', 'comunicacion', 'ayuda'].map(k => `<td>${yo ? '' : `<input type="number" min="1" max="5" name="${k}" aria-label="${k} de ${esc(nom(s.est))}" value="${y[k] ?? ''}">`}</td>`).join('')}<td><input type="number" min="0" max="100" name="esfuerzo" aria-label="Esfuerzo de ${esc(nom(s.est))}" value="${y.esfuerzo ?? ''}"></td><td class="izq">${yo ? '' : `<input class="largo" name="hecho" aria-label="Hecho sobre ${esc(nom(s.est))}" value="${esc(y.hecho || '')}">`}</td></tr>`; }).join('')}</tbody></table></div><p class="fila" style="margin-top:14px"><button class="fuerte">Guardar respuesta</button><span id="suma" class="suave"></span></p></form>` : '<p>Este equipo no tiene integrantes.</p>'}
+<p class="suave">Si usás un formulario en línea, reuní las respuestas en la planilla y traela desde <a href="#/cargar/archivos">Archivos</a>.</p></section>`;
+}
+
+const cNube = () => `<section><h2>Planilla unificada de proyectos</h2><p>Trae comisiones, equipos, integrantes, correos y enlaces. Agrega lo nuevo y no borra ni pisa lo que cargaste.</p>
+<form data-f="unificada"><label>Enlace<input name="enlace" type="url" required value="${esc(nube.unificada)}"></label><button class="fuerte" style="margin-top:12px">Traer equipos</button></form></section>
+<section><h2>Formularios</h2>${nube.formularios.length ? `<ul class="simple">${nube.formularios.map(([t, u]) => `<li><a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(t)}</a></li>`).join('')}</ul><button data-a="nube-formularios">Traer respuestas nuevas</button>` : '<p>Crealos desde la planilla: menú Semáforos, paso 3.</p>'}</section>
+<section><h2>Tu planilla privada</h2><p>Todo lo que cargás en el panel se guarda ahí. Si la editaste a mano, volvé a leerla.</p><p class="fila"><a class="boton" href="${esc(url(nube.planilla))}" target="_blank" rel="noopener noreferrer">Abrir planilla</a><button data-a="releer">Volver a leer</button><button data-a="respaldo">Descargar respaldo</button></p></section><div id="res" role="status" style="margin-top:20px"></div>`;
+const cArchivos = () => EN_GOOGLE ? cNube() : `<section><h2>Traer la planilla</h2><p>Descargá la hoja «Semáforos de proyectos» como Microsoft Excel (.xlsx) y elegila acá. Reemplaza los datos del curso. Conserva los nombres, los DNI y las notas decididas si coinciden el código, el equipo y el usuario de GitHub.</p><p class="suave">La planilla une los datos por código. Si es solo tuya, podés agregar en «Estudiantes» las columnas apellido, nombre y dni. No las agregues en una planilla compartida.</p><button class="fuerte" data-a="elegir-xlsx">Elegir planilla</button></section>
+<section><h2>Respaldo</h2><p>Guardá uno por semana. Sirve para pasar el curso a otro dispositivo. Incluye nombres, DNI y notas: no lo compartas ni lo subas a un sitio público.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button data-a="elegir-json">Abrir un respaldo</button></p></section>`;
+const sinEquipos = () => '<section><p>Primero cargá los equipos y sus integrantes.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a></section>';
+const noEsta = q => `<h1>No encontramos ${q}</h1><p style="margin-top:12px"><a href="#/semana">Volver a la semana</a></p>`;
+
+/* ---------- Ajustes ---------- */
+const CAMPOS = [['Calendario', [['ini', 'Primera semana con código', 1, 40], ['act', 'Semana actual', 1, 52], ['lunes', 'Lunes de la semana 1']]],
+  ['Metas por integrante y semana', [['mc', 'Commits válidos', 0.1, 50], ['mp', 'PR aprobados', 0.1, 20], ['wc', 'Peso de los commits, en %', 0, 1, 1], ['wp', 'Peso de los PR, en %', 0, 1, 1]]],
+  ['Semáforo semanal', [['uv', 'Verde desde, en %', 0, 1, 1], ['ur', 'Rojo por debajo de, en %', 0, 1, 1], ['lb', 'Puntaje de liderazgo que pide mirar', 1, 5]]],
+  ['Nota individual', [['pP', 'Peso de los pares, en %', 0, 1, 1], ['pG', 'Peso de la contribución, en %', 0, 1, 1], ['pE', 'Peso del esfuerzo, en %', 0, 1, 1], ['pL', 'Peso del liderazgo, en %', 0, 1, 1], ['me', 'Evaluaciones de pares mínimas', 1, 10], ['fe', 'Factor que pide entrevista', 0.4, 1.05], ['dr', 'Diferencia que pide revisar', 0, 4]]],
+  ['Color de las notas', [['nv', 'Verde desde', 0, 10], ['na', 'Amarillo desde', 0, 10]]]];
+const pAjustes = () => `<h1>Ajustes</h1><p style="margin-top:12px">Los valores iniciales son ejemplos. Acordalos con el curso y publicalos antes de empezar.</p><p id="aj-av">${avisosPesos()}</p>
+${CAMPOS.map(([t, c]) => `<section><h2>${t}</h2><div class="campos">${c.map(([k, n, , , q]) => `<label>${n}<input data-c="param" data-v="${k}" ${k === 'lunes' ? 'type="date"' : 'inputmode="decimal"'} value="${k === 'lunes' ? esc(d.param.lunes) : String(q ? Math.round(d.param[k] * 1000) / 10 : d.param[k]).replace('.', ',')}"></label>`).join('')}</div></section>`).join('')}
+${EN_GOOGLE ? '' : `<section><h2>Instalar</h2>${instalar ? '<button class="fuerte" data-a="instalar">Instalar en este dispositivo</button>' : `<p>${matchMedia('(display-mode: standalone)').matches ? 'Ya la estás usando instalada.' : 'En Android o en la computadora, usá «Instalar aplicación» en el menú del navegador. En iPhone, «Compartir» y después «Agregar a inicio».'}</p>`}</section>`}
+<section><h2>Cómo se calcula</h2><p>El semáforo compara los aportes acumulados con la meta. La nota individual es la grupal multiplicada por un factor de 0,40 a 1,05, que surge de pares, contribución, esfuerzo y liderazgo. Si falta un dato, el resultado queda pendiente.</p><p>Está pensada para cursos donde todas las personas programan. Los commits indican actividad, no calidad: por eso la decisión y su fundamento quedan a tu cargo.</p></section>
+${EN_GOOGLE ? '' : `<section><h2>Datos</h2><p>Están solo en este dispositivo e incluyen nombres y DNI. Si borrás los datos del navegador, se pierden.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button class="peligro" data-a="borrar-todo">Borrar todo</button></p></section>`}`;
+const avisosPesos = () => controlar(d).filter(x => /pesos/.test(x)).map(x => `<b>${esc(x)}</b>`).join(' ');
+
+/* ---------- Dibujo ---------- */
+function pintar(foco) {
+  const [, a = '', b = '', c = ''] = rutaActual().split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
+  $('#nav').hidden = !d;
+  $('#nav').innerHTML = d ? [['semana', 'Semana'], ['cargar', 'Cargar'], ['cierre', 'Cierre'], ['ajustes', 'Ajustes']].map(([k, t]) => `<a href="#/${k}" ${k === a || (k === 'semana' && ['', 'equipo', 'estudiante'].includes(a)) ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
+  let h;
+  if (!d) h = EN_GOOGLE ? cargando() : bienvenida();
+  else if (a === 'equipo') h = pEquipo(b);
+  else if (a === 'estudiante') h = pPersona(b);
+  else if (a === 'cierre') h = pCierre();
+  else if (a === 'ajustes') h = pAjustes();
+  else if (a === 'cargar') h = partes(b || 'equipos') + ({ semana: cSemana, github: EN_GOOGLE ? cGithubNube : cGithub, pares: () => cPares(c), archivos: cArchivos }[b] || cEquipos)();
+  else h = pSemana();
+  vista.innerHTML = h;
+  const t = vista.querySelector('h1')?.textContent;
+  document.title = (t ? t + ' · ' : '') + 'Semáforos de proyectos';
+  sumar();
+  if (foco) vista.querySelector(foco)?.focus();
+}
+addEventListener('hashchange', () => { pintar(); scrollTo(0, 0); vista.focus({ preventScroll: true }); });
+
+/* ---------- Acciones ---------- */
+function archivo(tipo) {
+  const i = document.createElement('input');
+  i.type = 'file'; i.accept = tipo === 'json' ? '.json,application/json' : '.xlsx';
+  i.onchange = async () => {
+    const f = i.files[0];
+    if (!f) return;
+    if (f.size > 2e7) return avisar('El archivo es demasiado grande.');
+    try {
+      if (tipo === 'json') return reemplazar(validar(JSON.parse(await f.text())), 'Respaldo abierto.');
+      const n = await importarPlanilla(await f.arrayBuffer());
+      if (d && !d.ejemplo) for (const s of n.estudiantes) {
+        const v = d.estudiantes.find(x => x.est === s.est);
+
+        if (!v || v.equipo !== s.equipo || v.usuario.toLowerCase() !== s.usuario.toLowerCase() || (s.dni && v.dni && s.dni !== v.dni)) continue;
+        for (const k of ['apellido', 'nombre', 'dni']) s[k] ||= v[k];
+        if (d.decisiones[s.est]) n.decisiones[s.est] = d.decisiones[s.est];
+      }
+      const a = controlar(n);
+      reemplazar(n, `Planilla cargada: ${n.proyectos.length} equipos y ${n.estudiantes.length} estudiantes.${a.length ? ' Hay datos para corregir en Cargar, Equipos.' : ''}`);
+    } catch (e) { avisar('No se pudo abrir. ' + (e instanceof SyntaxError ? 'El archivo no es un respaldo válido' : e.message) + '. No se cambió nada.'); }
+  };
+  i.click();
+}
+
+const acciones = {
+  async ejemplo() { try { const r = await fetch('datos/ejemplo.json'); if (!r.ok) throw 0; reemplazar(validar(await r.json()), 'Ejemplo listo.'); } catch { avisar('No se pudo cargar el ejemplo.'); } },
+  nuevo() { reemplazar(vacio(), 'Curso nuevo.'); ir('#/cargar/equipos'); navigator.storage?.persist?.(); },
+  'elegir-xlsx': () => archivo('xlsx'), 'elegir-json': () => archivo('json'),
+  sem(v) { ver = limita(ver + Number(v), d.param.ini, d.param.ini + SEMANAS - 1); pintar(); (vista.querySelector(`[data-a=sem][data-v="${v}"]:not(:disabled)`) || vista.querySelector('[data-a=sem]:not(:disabled)'))?.focus(); },
+  fijar() { d.param.act = ver; salvar(); pintar(); avisar(`La semana actual es la ${ver}.`); },
+  'ia-equipo': v => copiar(pedidoGrupal(sinNombres(fichaEquipo(calcular(d, ver).equipos[v])))),
+  'ia-persona': v => copiar(pedidoIndividual(sinNombres(fichaPersona(calcular(d, ver).estudiantes[v])))),
+  'copiar-msj': () => copiar($('#msj').value),
+  correo(v) { const a = document.createElement('a'); a.target = '_blank'; a.href = 'mailto:' + encodeURIComponent(ficha(v).correo || '').replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Tu proyecto') + '&body=' + encodeURIComponent($('#msj').value); a.click(); },
+  'quitar-dec'(v) { const x = d.decisiones[v]; delete d.decisiones[v]; salvar(); pintar(); avisar('Decisión quitada.', 'Deshacer', () => { d.decisiones[v] = x; salvar(); pintar(); }); },
+  'borrar-est'(v) { quitar(`${nom(v)} salió del equipo.`, x => x.est !== v && x.evaluado !== v && x.evaluador !== v, () => { for (const e of d.proyectos) if (e.lider === v) e.lider = ''; delete d.decisiones[v]; }); },
+  'borrar-eq'(v) { const m = new Set(d.estudiantes.filter(s => s.equipo === v).map(s => s.est)); quitar(`Se borró el equipo ${v}.`, x => x.equipo !== v && !m.has(x.est) && !m.has(x.evaluado) && !m.has(x.evaluador), () => m.forEach(k => delete d.decisiones[k])); },
+  respaldo() { descargar(`semaforos-respaldo-${hoy()}.json`, JSON.stringify(d), 'application/json'); avisar('El respaldo incluye nombres, DNI y notas. Guardalo en un lugar privado.'); },
+  'borrar-todo'() { if (!confirm('¿Borrar todos los datos de este dispositivo? Conviene descargar antes un respaldo.')) return; const x = d; olvidar(); d = null; location.hash = ''; pintar(); avisar('Se borraron los datos.', 'Deshacer', () => { d = x; ver = d.param.act; salvar(); pintar(); }); },
+  async instalar() { instalar?.prompt(); await instalar?.userChoice; instalar = null; pintar(); },
+  csv() {
+    const r = calcular(d, ver), f = [['equipo', 'apellido', 'nombre', 'dni', 'codigo', 'nota_grupal_sugerida', 'factor', 'nota_individual_sugerida', 'nota_decidida', 'fundamento', 'para_revisar', 'datos_hasta_semana', 'fecha_decision']];
+    for (const x of Object.values(r.estudiantes).sort((a, b) => a.equipo.localeCompare(b.equipo) || porNombre(a, b))) { const k = d.decisiones[x.est], s = ficha(x.est); f.push([x.equipo, s.apellido, s.nombre, s.dni, x.est, x.notaGrupal, x.factor, x.sugerida, k?.nota, k?.fundamento, x.revisar, ver, k?.fecha]); }
+    descargar(`notas-semana-${ver}.csv`, csv(f), 'text/csv');
+  },
+  traer,
+  releer: abrirNube,
+  'nube-formularios': (_, b) => conNube(b, () => llamar('panelFormularios'), r => `<p>${r.total ? `Respuestas nuevas: ${r.total}.` : 'No hay respuestas nuevas.'}</p>` + avisosNube(r)),
+  'nube-github': (_, b) => conNube(b, () => llamar('panelGithub', ver), r => `<p>Equipos leídos: ${r.listos}.${r.faltan ? ` Faltan ${r.faltan}: Google sigue en un minuto. Volvé a leer la planilla más tarde.` : ''}</p>` + avisosNube(r)),
+};
+const avisosNube = r => (r.avisos.length ? `<h3 style="margin-top:12px">Para revisar</h3><ul class="simple">${r.avisos.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+async function abrirNube() {
+  fallo = ''; if (!d) pintar();
+  try { if (d) await esperarGuardado(); const r = await leerNube(), antes = d; d = r.d; nube = r.info; if (!antes) ver = d.param.act; pintar(); if (antes) avisar('Planilla leída.'); }
+  catch (e) { if (d) avisar(e.message + '.'); else { fallo = e.message; pintar(); } }
+}
+/** Primero guarda lo pendiente, después trabaja en Google y al final vuelve a leer la planilla. */
+async function conNube(boton, tarea, informe) {
+  const texto = boton.textContent, r0 = rutaActual();
+  boton.disabled = true; boton.textContent = 'Trabajando…';
+  try {
+    await esperarGuardado();
+    const r = await tarea(), n = await leerNube();
+    d = n.d; nube = n.info;
+    if (rutaActual() === r0) { pintar(); $('#res').innerHTML = informe(r); $('#res').scrollIntoView({ block: 'nearest' }); } else avisar('Se actualizó la planilla.');
+  } catch (e) { boton.disabled = false; boton.textContent = texto; avisar(e.message + '.'); }
+}
+function quitar(texto, pasa, extra) {
+  const antes = structuredClone(d);
+  for (const k of ['proyectos', 'estudiantes', 'semanal', 'github', 'liderazgo', 'eval360']) d[k] = d[k].filter(pasa);
+  extra(); salvar(); pintar(); avisar(texto, 'Deshacer', () => { d = antes; salvar(); pintar(); });
+}
+
+async function traer(_, boton) {
+  const w = ver, desde = fecha(w), hasta = fecha(w + 1), res = $('#res'), partes = [];
+  token = $('#token').value.trim(); boton.disabled = true;
+  const pone = t => { res.innerHTML = partes.join('') + t; };
+  for (const e of [...d.proyectos]) {
+    pone(`<p>Leyendo ${esc(e.equipo)}…</p>`);
+    try {
+      if (!e.repo) throw new Error('Falta el repositorio');
+      const c = await contar(limpiarRepo(e.repo), desde, hasta, token), m = d.estudiantes.filter(s => s.equipo === e.equipo), usados = new Set(m.map(s => s.usuario.toLowerCase()).filter(Boolean));
+      for (const s of m) {
+        const u = s.usuario.toLowerCase();
+        d.github = d.github.filter(x => !(x.semana === w && x.est === s.est));
+        d.github.push({ semana: w, est: s.est, commits: c.commits[u] || 0, pr: c.pr[u] || 0, acceso: !!u });
+      }
+      const otras = [...new Set([...Object.keys(c.commits), ...Object.keys(c.pr)])].filter(u => !usados.has(u));
+      partes.push(`<p><b>${esc(e.equipo)}:</b> ${Object.values(c.commits).reduce((a, b) => a + b, 0)} commits y ${Object.values(c.pr).reduce((a, b) => a + b, 0)} PR aprobados.${otras.length ? ` Cuentas sin vincular: ${esc(otras.join(', '))}.` : ''}</p>`);
+    } catch (x) {
+      partes.push(`<p><b>${esc(e.equipo)}:</b> no se cambió. ${esc(x.message)}.</p>`);
+      if (x.cortar) break;
+    }
+  }
+  salvar();
+  if (res.isConnected) { pone('<p>Listo. <a href="#/semana">Ver la semana</a></p>'); boton.disabled = false; } else avisar('Se terminaron de traer los aportes.');
+}
+
+vista.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) acciones[b.dataset.a]?.(b.dataset.v, b); });
+
+/* Carga semanal, usuarios y parámetros: se guardan al cambiar */
+vista.addEventListener('change', e => {
+  const t = e.target, c = t.dataset.c, v = t.dataset.v;
+  if (t.id === 'eq-sem' || t.id === 'eq-par') { eqSel = t.value; evSel = ''; if (t.id === 'eq-par' && rutaActual() !== '#/cargar/pares') { if (EN_GOOGLE) rutaNube = '#/cargar/pares'; else history.replaceState(null, '', '#/cargar/pares'); } return pintar('#' + t.id); }
+  if (t.id === 'com') { com = t.value; return pintar('#com'); }
+  if (t.id === 'ev-par') { evSel = t.value; return pintar('#ev-par'); }
+  if (t.closest('[data-f=editar]')) { d.proyectos[t.form.dataset.v][t.name] = t.value.trim(); return salvar(); }
+  if (t.closest('[data-f=notas]')) {
+    const k = limita(leerNum(t.value), 0, Number(t.dataset.m)); t.value = k === null ? '' : String(k).replace('.', ',');
+    d.proyectos.find(x => x.equipo === t.form.dataset.v)[t.name] = k; salvar();
+    const q = calcular(d, ver).equipos[t.form.dataset.v]; $('#ng').textContent = nf(q.nota); $('#ng-t').textContent = faltaGrupal(q); return;
+  }
+  if (!c) return;
+  if (c === 'usuario') ficha(v).usuario = t.value.trim().replace(/^@/, '');
+  if (c === 'apellido' || c === 'nombre') { ficha(v)[c] = t.value.trim(); ficha(v).revisar = ''; }
+  if (c === 'dni') {
+    const k = limpiarDni(t.value), otro = k && d.estudiantes.find(s => s.dni === k && s.est !== v);
+    if (otro) { avisar(`Ese DNI ya es de ${nom(otro.est)}.`); t.value = verDni(ficha(v).dni); return; }
+    ficha(v).dni = k; t.value = verDni(k);
+  }
+  if (c === 'param') {
+    const def = CAMPOS.flatMap(x => x[1]).find(x => x[0] === v);
+    if (v === 'lunes') {
+      if (t.value && new Date(t.value + 'T00:00:00').getDay() !== 1) { avisar('Elegí un lunes.'); t.value = d.param.lunes; return; }
+      d.param.lunes = t.value;
+    } else {
+      let k = leerNum(t.value);
+      if (k !== null) { k = limita(def[4] ? k / 100 : k, def[2], def[3]); if (['ini', 'act', 'me'].includes(v)) k = Math.round(k); d.param[v] = k; }
+      if (v === 'ini' || v === 'act') { d.param.act = limita(d.param.act, d.param.ini, d.param.ini + SEMANAS - 1); ver = d.param.act; for (const z of ['ini', 'act']) vista.querySelector(`[data-v=${z}]`).value = d.param[z]; }
+      else t.value = String(def[4] ? Math.round(d.param[v] * 1000) / 10 : d.param[v]).replace('.', ',');
+    }
+    $('#aj-av').innerHTML = avisosPesos();
+  }
+  if (['acceso', 'commits', 'pr'].includes(c)) {
+    let g = d.github.find(x => x.semana === ver && x.est === v);
+    if (!g) d.github.push(g = { semana: ver, est: v, commits: 0, pr: 0, acceso: false });
+    d.github = d.github.filter(x => x === g || x.semana !== ver || x.est !== v);
+    if (c === 'acceso') g.acceso = t.checked; else { g[c] = Math.round(limita(leerNum(t.value), 0, 999) ?? 0); g.acceso = true; }
+    const f = t.closest('tr'); f.querySelector('[data-c=acceso]').checked = g.acceso;
+    for (const k of ['commits', 'pr']) f.querySelector(`[data-c=${k}]`).value = g.acceso ? g[k] : '';
+  }
+  if (c === 'informe' || c === 'bloqueo') {
+    const i = d.semanal.find(x => x.semana === ver && x.est === v), f = t.closest('tr');
+    if (c === 'informe' && !t.checked) { d.semanal = d.semanal.filter(x => x !== i); f.querySelector('[data-c=bloqueo]').value = ''; if (i?.hice) avisar('Se quitó el informe.', 'Deshacer', () => { d.semanal.push(i); salvar(); pintar(); }); }
+    else {
+      const x = i || { semana: ver, est: v, hice: '', enlace: '', bloqueo: false, detalle: '', ia: '', proximo: '' };
+      if (!i) d.semanal.push(x);
+      if (c === 'bloqueo') { x.detalle = t.value.trim(); x.bloqueo = !!x.detalle; f.querySelector('[data-c=informe]').checked = true; }
+    }
+  }
+  if (c === 'puntaje') {
+    const eq = d.proyectos.find(x => x.equipo === eqSel), ev = v === eq.lider ? 'Equipo' : eq.lider, k = limita(leerNum(t.value), 1, 5);
+    if (!ev) { t.value = ''; return avisar('Primero elegí quién lidera el equipo.'); }
+    d.liderazgo = d.liderazgo.filter(x => !(x.semana === ver && x.evaluado === v && x.evaluador === ev));
+    if (k !== null) d.liderazgo.push({ semana: ver, evaluador: ev, evaluado: v, puntaje: k, hecho: '' });
+    t.value = k ?? '';
+  }
+  salvar();
+});
+
+function sumar() {
+  const s = $('#suma');
+  if (!s) return true;
+  const v = [...vista.querySelectorAll('[name=esfuerzo]')].map(x => x.value).filter(x => x !== ''), t = v.reduce((a, b) => a + Number(b), 0);
+  s.textContent = v.length ? `El esfuerzo suma ${t} de 100.` : '';
+  return t;
+}
+vista.addEventListener('input', e => { if (e.target.name === 'esfuerzo') sumar(); });
+
+/** Convierte las líneas en estudiantes nuevos. Devuelve un texto si hay algo para corregir. */
+function personas(texto, equipo) {
+  const cod = new Set(d.estudiantes.map(s => s.est)), docs = new Map(d.estudiantes.filter(s => s.dni).map(s => [s.dni, nom(s.est)])), g = [];
+  let i = 1;
+  for (const l of texto.split('\n')) {
+    const p = leerPersona(l);
+    if (!p) continue;
+    if (!p.apellido || !p.nombre) return `Falta el apellido o el nombre en «${l.trim()}».`;
+    if (p.dni && docs.has(p.dni)) return `El DNI ${verDni(p.dni)} está repetido: ya es de ${docs.get(p.dni)}.`;
+    if (p.est && cod.has(p.est)) return `El código ${p.est} ya existe.`;
+    while (!p.est) { if (!cod.has('E' + i)) p.est = 'E' + i; i++; }
+    cod.add(p.est); if (p.dni) docs.set(p.dni, `${p.apellido}, ${p.nombre}`);
+    g.push({ ...p, equipo, rol: 'Desarrollo' });
+  }
+  return g;
+}
+vista.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, t = f.dataset.f, v = f.dataset.v, x = Object.fromEntries(new FormData(f));
+  if (t === 'unificada') conNube(f.querySelector('button'), () => llamar('panelUnificada', x.enlace), r => `<p>Equipos nuevos: ${r.equipos}. Estudiantes nuevos: ${r.estudiantes}.</p>` + avisosNube(r));
+  if (t === 'equipo') {
+    const equipo = x.equipo.trim(), g = personas(x.gente, equipo);
+    if (!equipo) return;
+    if (d.proyectos.some(y => y.equipo.toLowerCase() === equipo.toLowerCase())) return avisar('Ya hay un equipo con ese nombre.');
+    if (typeof g === 'string') return avisar(g);
+    if (g[0]) g[0].rol = 'Líder';
+    d.proyectos.push({ equipo, comision: '', proyecto: x.proyecto.trim(), repo: limpiarRepo(x.repo), tablero: '', diseno: '', produccion: '', lider: g[0]?.est || '', tecnica: null, gestion: null, reflexion: null, defensa: null });
+    d.estudiantes.push(...g); d.ejemplo = false; salvar(); pintar('[name=equipo]'); avisar(`Se agregó ${equipo}.`);
+  }
+  if (t === 'sumar') {
+    const g = personas(x.linea, v), s = g[0];
+    if (typeof g === 'string') return avisar(g);
+    if (!s) return;
+    d.estudiantes.push(s); const p = d.proyectos.find(y => y.equipo === v); if (!p.lider) { p.lider = s.est; s.rol = 'Líder'; }
+    salvar(); pintar(); [...vista.querySelectorAll('[data-f=sumar]')].find(y => y.dataset.v === v).closest('details').open = true; avisar(`Se sumó ${nom(s.est)}.`);
+  }
+  if (t === 'nombres') {
+    const cod = new Set(d.estudiantes.map(s => s.est)), copia = structuredClone(d.estudiantes);
+    let hechos = 0;
+    for (const l of x.lista.split('\n')) {
+      const p = leerPersona(l, cod), s = p && copia.find(y => y.est === p.est);
+      if (!p) continue;
+      if (!s) return avisar(`No encuentro el código de «${l.trim()}». No se cambió nada.`);
+      if (p.dni && copia.some(y => y.dni === p.dni && y.est !== s.est)) return avisar(`El DNI ${verDni(p.dni)} está repetido. No se cambió nada.`);
+      for (const k of ['apellido', 'nombre', 'dni', 'usuario']) if (p[k]) s[k] = p[k];
+      if (p.apellido && p.nombre) s.revisar = '';
+      hechos++;
+    }
+    d.estudiantes = copia; salvar(); pintar(); avisar(hechos === 1 ? 'Se completó 1 estudiante.' : `Se completaron ${hechos} estudiantes.`);
+  }
+  if (t === 'pares') {
+    const total = sumar(), con = [...f.querySelectorAll('tr[data-p]')].map(r => { const o = { evaluador: evSel, evaluado: r.dataset.p, hecho: '' }; for (const i of r.querySelectorAll('input')) o[i.name] = i.name === 'hecho' ? i.value.trim() : leerNum(i.value); return o; });
+    if (con.some(o => o.evaluado !== evSel && ['cumplimiento', 'calidad', 'comunicacion', 'ayuda', 'esfuerzo'].some(k => o[k] === null))) return avisar('Falta completar algún puntaje.');
+    if (total !== 100) return avisar(`El esfuerzo suma ${total}. Tiene que sumar 100.`);
+    d.eval360 = d.eval360.filter(y => y.evaluador !== evSel).concat(con.map(o => ({ cumplimiento: null, calidad: null, comunicacion: null, ayuda: null, ...o })));
+    salvar(); avisar(`Respuesta de ${nom(evSel)} guardada.`);
+  }
+  if (t === 'decision') {
+    const k = calcular(d, ver).estudiantes[v], nota = leerNum(x.nota), fu = x.fundamento.trim();
+    if (nota === null || nota < 0 || nota > 10) return avisar('Escribí una nota de 0 a 10.');
+    if (!fu && (k.sugerida === null || Math.abs(nota - k.sugerida) >= 0.005 && Math.abs(nota - Math.round(k.sugerida * 100) / 100) >= 0.005)) return avisar('La nota es distinta de la sugerida. Escribí el fundamento.');
+    d.decisiones[v] = { nota, fundamento: fu, sugerida: k.sugerida, corte: ver, fecha: hoy() }; salvar(); pintar(); avisar(`Decisión registrada para ${nom(v)}.`);
+  }
+});
+
+/* ---------- Instalación y versiones ---------- */
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; if (rutaActual() === '#/ajustes') pintar(); });
+if (!EN_GOOGLE && 'serviceWorker' in navigator && /^(https:|http:\/\/localhost|http:\/\/127)/.test(location.href)) {
+  navigator.serviceWorker.register('sw.js').then(r => {
+    const espera = w => avisar('Hay una versión nueva.', 'Actualizar', () => { navigator.serviceWorker.addEventListener('controllerchange', recargar, { once: true }); w.postMessage('activar'); });
+    if (r.waiting && navigator.serviceWorker.controller) espera(r.waiting);
+    r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) espera(w); }); });
+  }).catch(() => {});
+}
+pintar();
+if (EN_GOOGLE) {
+  const e = document.createElement('span'); e.id = 'guardado'; e.setAttribute('role', 'status'); $('.marca').after(e);
+  observar(x => { e.textContent = x; });
+  addEventListener('beforeunload', x => { if (pendiente()) x.preventDefault(); });
+  document.addEventListener('click', x => { const a = x.target.closest('a[href^="#"]'); if (!a) return; x.preventDefault(); const h = a.getAttribute('href'); if (h.startsWith('#/')) ir(h); else vista.focus(); });
+  abrirNube();
+}
+
+return {  };
+})();
+</script>
+</body>
+</html>

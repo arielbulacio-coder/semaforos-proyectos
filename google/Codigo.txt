@@ -1,0 +1,845 @@
+/* ==========================================================================
+ * Semáforos de proyectos para Google Sheets
+ *
+ * INSTALACIÓN (una sola vez, en una hoja de cálculo nueva y privada)
+ * 1. Extensiones > Apps Script. Reemplazá el contenido de Código.gs por este archivo.
+ * 2. Archivos > + > HTML. Llamalo Panel y pegá el contenido de Panel.html. Guardá.
+ * 3. Volvé a la planilla y recargala. Usá el menú Semáforos en orden.
+ *
+ * La planilla tendrá nombres, DNI y notas: no la compartas con estudiantes.
+ * ========================================================================== */
+
+const M = {};
+M['motor.js'] = (() => {
+/**
+ * Motor de cálculo. No usa el navegador ni la red: recibe datos y devuelve resultados.
+ * Aplica las mismas reglas que la planilla "Semáforos de proyectos".
+ */
+const SEMANAS = 12;
+
+const PARAMETROS = {
+  ini: 4, act: 4, lunes: '', mc: 3, mp: 1, wc: 0.6, wp: 0.4, uv: 0.8, ur: 0.5, lb: 2,
+  pP: 0.4, pG: 0.3, pE: 0.2, pL: 0.1, me: 2, nv: 7, na: 4, fe: 0.65, dr: 2,
+};
+
+const vacio = () => ({
+  version: 1, ejemplo: false, param: { ...PARAMETROS }, proyectos: [], estudiantes: [],
+  semanal: [], github: [], liderazgo: [], eval360: [], decisiones: {},
+});
+
+const num = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+const prom = a => (a.length ? a.reduce((x, y) => x + Number(y), 0) / a.length : null);
+const suma = a => a.reduce((x, y) => x + Number(y || 0), 0);
+const clave = (s, c) => s + '|' + c;
+
+/** Factor de participación: sube por tramos, sin saltos, de 0,40 a 1,05. */
+function factor(k) {
+  if (k <= 1.5) return 0.4;
+  if (k <= 2.5) return 0.4 + 0.25 * (k - 1.5);
+  if (k <= 3.5) return 0.65 + 0.2 * (k - 2.5);
+  if (k <= 4.25) return 0.85 + 0.2 * (k - 3.5);
+  if (k <= 4.75) return 1 + 0.1 * (k - 4.25);
+  return 1.05;
+}
+
+function estadoSemana(p, f) {
+  if (!f.acceso) return ['Pendiente', 'Verificar acceso o datos'];
+  if (f.sin >= 2) return ['Rojo', f.sin + ' semanas sin aportes'];
+  if (f.cumplimiento < p.ur) return ['Rojo', 'Muy por debajo de la meta'];
+  if (f.bloqueo) return ['Amarillo', 'Pidió ayuda por un bloqueo'];
+  if (f.sin === 1) return ['Amarillo', 'Una semana sin aportes'];
+  if (f.cumplimiento < p.uv) return ['Amarillo', 'Debajo de la meta'];
+  if (f.lider !== null && f.lider <= p.lb) return ['Amarillo', 'Conversar: liderazgo señala dificultades'];
+  if (!f.informe) return ['Amarillo', 'Falta el informe semanal'];
+  return ['Verde', 'Al día'];
+}
+
+function colorNota(p, n) {
+  if (n === null) return 'Pendiente';
+  return n >= p.nv ? 'Verde' : n >= p.na ? 'Amarillo' : 'Rojo';
+}
+
+function calcular(d, corte = d.param.act) {
+  const p = d.param, gh = new Map(), inf = new Map(), lid = new Map(), ev = new Map();
+  const junta = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+  for (const x of d.github) junta(gh, clave(x.semana, x.est), x);
+  for (const x of d.semanal) junta(inf, clave(x.semana, x.est), x);
+  for (const x of d.liderazgo) if (num(x.puntaje)) junta(lid, clave(x.semana, x.evaluado), x);
+  for (const x of d.eval360) if (x.evaluador !== x.evaluado) junta(ev, x.evaluado, x);
+
+  const equipos = {}, estudiantes = {};
+  for (const e of d.proyectos) equipos[e.equipo] = { ...e, integrantes: [] };
+
+  for (const s of d.estudiantes) {
+    const eq = equipos[s.equipo], lider = eq ? eq.lider : '';
+    const filas = [];
+    let c = 0, pr = 0, con = 0, sin = 0;
+    for (let w = p.ini; w <= Math.min(corte, p.ini + SEMANAS - 1); w++) {
+      const g = gh.get(clave(w, s.est)) || [], r = inf.get(clave(w, s.est)) || [];
+      const acceso = g.some(x => x.acceso);
+      const cm = acceso ? suma(g.map(x => x.commits)) : 0, pa = acceso ? suma(g.map(x => x.pr)) : 0;
+      if (acceso) { c += cm; pr += pa; con++; sin = cm + pa === 0 ? sin + 1 : 0; } else sin = 0;
+      const ls = (lid.get(clave(w, s.est)) || []).filter(x => (s.est === lider ? x.evaluador !== s.est : x.evaluador === lider));
+      const f = {
+        semana: w, acceso, commits: cm, pr: pa, informe: r.length > 0, bloqueo: r.some(x => x.bloqueo),
+        lider: prom(ls.map(x => x.puntaje)), cAcum: c, prAcum: pr, conDatos: con, sin,
+        cumplimiento: acceso ? p.wc * Math.min(1, c / (p.mc * con)) + p.wp * Math.min(1, pr / (p.mp * con)) : null,
+      };
+      [f.estado, f.motivo] = estadoSemana(p, f);
+      filas.push(f);
+    }
+    const u = filas[filas.length - 1];
+    const r = {
+      est: s.est, equipo: s.equipo, usuario: s.usuario, rol: s.rol, filas,
+      estado: u ? u.estado : 'Pendiente', motivo: u ? u.motivo : 'Todavía no hay semanas para mirar',
+      commits: c, pr, conDatos: con, cumplimiento: u ? u.cumplimiento : null,
+      lider: prom(filas.filter(f => f.lider !== null).map(f => f.lider)),
+    };
+    estudiantes[s.est] = r;
+    if (eq) eq.integrantes.push(r);
+  }
+
+  for (const e of Object.values(equipos)) {
+    const m = e.integrantes, n = m.length, cuenta = k => m.filter(x => x.estado === k).length;
+    e.verdes = cuenta('Verde'); e.amarillos = cuenta('Amarillo'); e.rojos = cuenta('Rojo'); e.pendientes = cuenta('Pendiente');
+    const ult = m.map(x => x.filas[x.filas.length - 1]).filter(Boolean);
+    e.informes = ult.filter(f => f.informe).length;
+    e.bloqueos = ult.filter(f => f.bloqueo).length;
+    e.estado = !n || e.pendientes * 2 >= n ? 'Pendiente' : e.rojos * 2 >= n ? 'Rojo'
+      : e.rojos === 0 && e.verdes >= 0.8 * n ? 'Verde' : 'Amarillo';
+
+    // Nota grupal
+    e.commits = suma(m.map(x => x.commits)); e.pr = suma(m.map(x => x.pr));
+    const con = suma(m.map(x => x.conDatos)), metaC = p.mc * con, metaP = p.mp * con;
+    e.colaboracion = con ? 0.6 * Math.min(1, e.commits / metaC) + 0.5 * Math.min(1, e.pr / metaP)
+      + 0.4 * m.filter(x => x.pr > 0).length / n + m.filter(x => x.commits >= 3).length / n : null;
+    const partes = [e.tecnica, e.gestion, e.reflexion, e.defensa];
+    e.nota = e.pendientes === 0 && e.colaboracion !== null && partes.every(num) ? suma(partes) + e.colaboracion : null;
+    e.colorNota = colorNota(p, e.nota);
+
+    // Notas individuales
+    const mediaC = n ? e.commits / n : 0, mediaP = n ? e.pr / n : 0;
+    const g = (v, media, meta) => 1 + 4 * (v === 0 ? 0 : Math.min(1, v / Math.min(media, meta)));
+    for (const x of m) {
+      const r = ev.get(x.est) || [], col = k => prom(r.filter(y => num(y[k])).map(y => y[k]));
+      x.contribucion = x.conDatos ? p.wc * g(x.commits, mediaC, p.mc * x.conDatos) + p.wp * g(x.pr, mediaP, p.mp * x.conDatos) : null;
+      x.evaluaciones = r.length;
+      const cr = ['cumplimiento', 'calidad', 'comunicacion', 'ayuda'].map(col);
+      x.pares = r.length >= p.me && cr.every(v => v !== null) ? suma(cr) / 4 : null;
+      const es = col('esfuerzo');
+      x.esfuerzoPct = es;
+      x.esfuerzo = es === null ? null : 1 + 4 * Math.min(1, es / (100 / n));
+      const listo = [x.contribucion, x.pares, x.esfuerzo].every(v => v !== null);
+      x.puntaje = listo ? (p.pP * x.pares + p.pG * x.contribucion + p.pE * x.esfuerzo + p.pL * (x.lider ?? 0))
+        / (p.pP + p.pG + p.pE + (x.lider !== null ? p.pL : 0)) : null;
+      x.factor = x.puntaje === null ? null : factor(x.puntaje);
+      x.notaGrupal = e.nota;
+      x.sugerida = x.factor === null || e.nota === null ? null : Math.min(10, e.nota * x.factor);
+      x.colorNota = colorNota(p, x.sugerida);
+      x.revisar = e.nota === null ? 'Falta un dato del equipo' : x.sugerida === null ? 'Faltan evaluaciones de pares o esfuerzo'
+        : x.factor < p.fe ? 'Entrevistar antes de cerrar'
+        : Math.abs(x.pares - x.contribucion) >= p.dr ? 'Pares y contribución no coinciden' : '';
+    }
+  }
+  return { corte, equipos, estudiantes };
+}
+
+/** Avisos sobre datos mal cargados. */
+function controlar(d) {
+  const cod = new Set(d.estudiantes.map(s => s.est)), eqs = new Set(d.proyectos.map(e => e.equipo)), p = d.param, a = [];
+  const quien = s => (s.apellido || s.nombre ? [s.apellido, s.nombre].filter(Boolean).join(' ') : s.est);
+  const faltan = (lista, campo, donde) => {
+    const f = [...new Set(lista.map(x => x[campo]).filter(x => x && !cod.has(x)))];
+    if (f.length) a.push(`${donde}: hay códigos que no están en la lista de estudiantes (${f.slice(0, 5).join(', ')}${f.length > 5 ? '…' : ''}).`);
+  };
+  faltan(d.semanal, 'est', 'Informes'); faltan(d.github, 'est', 'Aportes');
+  faltan(d.liderazgo, 'evaluado', 'Liderazgo'); faltan(d.eval360, 'evaluado', 'Evaluación 360');
+  const lista = (x, t) => { if (x.length) a.push(`${t}: ${x.slice(0, 6).join(', ')}${x.length > 6 ? '…' : ''}.`); };
+  lista(d.estudiantes.filter(s => !eqs.has(s.equipo)).map(quien), 'Estudiantes sin un equipo válido');
+  lista(d.proyectos.filter(e => !cod.has(e.lider)).map(e => e.equipo), 'Equipos sin líder');
+  lista(d.proyectos.filter(e => !e.repo).map(e => e.equipo), 'Equipos sin repositorio');
+  lista(d.estudiantes.filter(s => !s.usuario).map(quien), 'Estudiantes sin usuario de GitHub');
+  lista(d.estudiantes.filter(s => !s.apellido || !s.nombre).map(s => s.est), 'Estudiantes sin apellido o nombre');
+  lista(d.estudiantes.filter(s => !s.dni).map(quien), 'Estudiantes sin DNI');
+  lista(d.estudiantes.filter((s, i) => s.dni && d.estudiantes.findIndex(x => x.dni === s.dni) !== i).map(quien), 'DNI repetido');
+  lista(d.estudiantes.filter(s => s.revisar).map(quien), 'Confirmar cuál es el apellido');
+  if (Math.abs(p.pP + p.pG + p.pE + p.pL - 1) > 1e-4) a.push('Los cuatro pesos de la nota individual no suman 100 %.');
+  if (Math.abs(p.wc + p.wp - 1) > 1e-4) a.push('Los pesos de commits y PR no suman 100 %.');
+  return a;
+}
+
+return { SEMANAS, PARAMETROS, vacio, factor, calcular, controlar };
+})();
+
+M['tablas.js'] = (() => {
+/** Estructura de las pestañas y conversión entre filas y datos. No usa el navegador ni la red. */
+const { vacio, PARAMETROS } = M['motor.js'];
+
+/** Columnas de cada pestaña y las que identifican una fila. */
+const HOJAS = {
+  Proyectos: { col: ['equipo', 'comision', 'proyecto', 'repositorio', 'tablero', 'diseno', 'produccion', 'lider', 'tecnica (0-4)', 'gestion (0-2)', 'reflexion (0-0,5)', 'defensa (0-1)'], clave: [0], numeros: [8, 9, 10, 11] },
+  Estudiantes: { col: ['estudiante', 'equipo', 'usuario_github', 'rol', 'apellido', 'nombre', 'dni', 'correo', 'revisar'], clave: [0], numeros: [] },
+  Semanal: { col: ['marca_temporal', 'semana', 'estudiante', 'que_complete', 'enlace_evidencia', 'tengo_bloqueo', 'detalle_bloqueo', 'uso_de_ia', 'proximo_paso'], clave: [1, 2], numeros: [0, 1] },
+  GitHub: { col: ['semana', 'estudiante', 'commits', 'pr_aprobados', 'acceso'], clave: [0, 1], numeros: [0, 2, 3] },
+  Liderazgo: { col: ['marca_temporal', 'semana', 'evaluador', 'evaluado', 'puntaje (1-5)', 'hecho_observado'], clave: [1, 2, 3], numeros: [0, 1, 4] },
+  Eval360: { col: ['marca_temporal', 'evaluador', 'evaluado', 'cumplimiento', 'calidad', 'comunicacion', 'ayuda', 'esfuerzo_pct', 'hecho_observado'], clave: [1, 2], numeros: [0, 3, 4, 5, 6, 7] },
+  Decisiones: { col: ['estudiante', 'nota', 'fundamento', 'sugerida', 'datos_hasta_semana', 'fecha'], clave: [0], numeros: [1, 3, 4] },
+};
+const LUNES = 'Lunes de la semana 1', UNIFICADA = 'Enlace a la planilla unificada de proyectos';
+const ETIQUETAS = [['ini', 'Primera semana con código'], ['act', 'Semana actual'], ['lunes', LUNES], ['mc', 'Commits válidos por semana'], ['mp', 'PR aprobados por semana'], ['wc', 'Peso de los commits en el cumplimiento'], ['wp', 'Peso de los PR en el cumplimiento'], ['uv', 'Verde desde'], ['ur', 'Rojo por debajo de'], ['lb', 'Puntaje de liderazgo que pide mirar'], ['pP', 'Peso de la evaluación de pares'], ['pG', 'Peso de la contribución en GitHub'], ['pE', 'Peso del reparto del esfuerzo'], ['pL', 'Peso de la evaluación de liderazgo'], ['me', 'Evaluaciones de pares mínimas'], ['nv', 'Nota para verde'], ['na', 'Nota para amarillo'], ['fe', 'Factor que pide entrevista'], ['dr', 'Diferencia que pide revisar']];
+
+const s = v => (v === null || v === undefined ? '' : String(v).trim());
+const n = v => { if (v === '' || v === null || v === undefined) return null; const x = Number(String(v).replace(',', '.')); return Number.isFinite(x) ? x : null; };
+const si = v => /^(s|true|1)/i.test(s(v));
+
+/** DNI o pasaporte sin puntos ni espacios. */
+const limpiarDni = v => s(v).replace(/[^0-9a-z]/gi, '').toUpperCase();
+
+/**
+ * Lee una línea copiada de una lista: Apellido, Nombre, DNI, usuario de GitHub.
+ * Puede empezar con el código si ya existe o si el DNI está en la cuarta posición.
+ */
+function leerPersona(linea, codigos = new Set()) {
+  let t = linea.split(/[,;\t]/).map(x => x.trim());
+  if (!t.some(Boolean)) return null;
+  const doc = x => /^\d[\d. ]{5,}$/.test(x || '');
+  let est = '';
+  if (codigos.has(t[0]) || (!doc(t[2]) && doc(t[3]))) { est = t[0]; t = t.slice(1); }
+  const [apellido = '', nombre = '', dni = '', usuario = ''] = t;
+  return { est, apellido, nombre, dni: limpiarDni(dni), usuario: usuario.replace(/^@/, '') };
+}
+
+/** Acepta solo la estructura esperada: descarta campos desconocidos y corrige tipos. */
+function validar(o) {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.proyectos) || !Array.isArray(o.estudiantes)) throw new Error('El archivo no es un respaldo de esta aplicación');
+  const d = vacio(), l = k => (Array.isArray(o[k]) ? o[k] : []);
+  d.ejemplo = !!o.ejemplo;
+  for (const k of Object.keys(PARAMETROS)) d.param[k] = k === 'lunes' ? (/^\d{4}-\d\d-\d\d$/.test(o.param?.lunes) ? o.param.lunes : '') : n(o.param?.[k]) ?? PARAMETROS[k];
+  d.proyectos = l('proyectos').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), comision: s(x.comision), proyecto: s(x.proyecto), repo: s(x.repo), tablero: s(x.tablero), diseno: s(x.diseno), produccion: s(x.produccion), lider: s(x.lider), tecnica: n(x.tecnica), gestion: n(x.gestion), reflexion: n(x.reflexion), defensa: n(x.defensa) }));
+  d.estudiantes = l('estudiantes').filter(x => s(x.est)).map(x => ({ est: s(x.est), equipo: s(x.equipo), usuario: s(x.usuario), rol: s(x.rol), apellido: s(x.apellido), nombre: s(x.nombre), dni: limpiarDni(x.dni), correo: s(x.correo), revisar: s(x.revisar) }));
+  d.semanal = l('semanal').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), hice: s(x.hice), enlace: s(x.enlace), bloqueo: !!x.bloqueo, detalle: s(x.detalle), ia: s(x.ia), proximo: s(x.proximo) }));
+  d.github = l('github').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), commits: n(x.commits) ?? 0, pr: n(x.pr) ?? 0, acceso: !!x.acceso }));
+  d.liderazgo = l('liderazgo').filter(x => s(x.evaluado)).map(x => ({ semana: n(x.semana), evaluador: s(x.evaluador), evaluado: s(x.evaluado), puntaje: n(x.puntaje), hecho: s(x.hecho) }));
+  d.eval360 = l('eval360').filter(x => s(x.evaluado)).map(x => ({ evaluador: s(x.evaluador), evaluado: s(x.evaluado), cumplimiento: n(x.cumplimiento), calidad: n(x.calidad), comunicacion: n(x.comunicacion), ayuda: n(x.ayuda), esfuerzo: n(x.esfuerzo), hecho: s(x.hecho) }));
+  for (const [k, v] of Object.entries(o.decisiones || {})) if (v && n(v.nota) !== null) d.decisiones[k] = { nota: n(v.nota), fundamento: s(v.fundamento), sugerida: n(v.sugerida), corte: n(v.corte), fecha: s(v.fecha) };
+  return d;
+}
+
+const ultimas = (lista, claves) => [...new Map(lista.map(x => [claves.map(k => x[k]).join('|'), x])).values()];
+
+/** Filas de las pestañas (con encabezado) → datos. Las columnas de más se ignoran. */
+function desdeTablas(h) {
+  const f = k => (h[k] || []).slice(1).filter(r => r.some(x => x !== '' && x !== null && x !== undefined));
+  const v = f('Parametros').map(r => r[1]), o = { ...vacio(), param: {} };
+  ETIQUETAS.forEach(([k], i) => { o.param[k] = v[i]; });
+  o.param.lunes = typeof v[2] === 'number' ? new Date(Date.UTC(1899, 11, 30) + v[2] * 864e5).toISOString().slice(0, 10) : s(v[2]).slice(0, 10);
+  o.proyectos = f('Proyectos').map(r => ({ equipo: r[0], comision: r[1], proyecto: r[2], repo: r[3], tablero: r[4], diseno: r[5], produccion: r[6], lider: r[7], tecnica: r[8], gestion: r[9], reflexion: r[10], defensa: r[11] }));
+  // Columnas optativas en Estudiantes: apellido, nombre, dni y correo
+  const col = Object.fromEntries((h.Estudiantes[0] || []).map((t, i) => [s(t).toLowerCase(), i]));
+  o.estudiantes = f('Estudiantes').map(r => ({ est: r[0], equipo: r[1], usuario: r[2], rol: r[3], apellido: r[col.apellido], nombre: r[col.nombre], dni: r[col.dni], correo: r[col.correo], revisar: r[col.revisar] }));
+  o.semanal = f('Semanal').map(r => ({ semana: r[1], est: r[2], hice: r[3], enlace: r[4], bloqueo: si(r[5]), detalle: r[6], ia: r[7], proximo: r[8] }));
+  o.github = f('GitHub').map(r => ({ semana: r[0], est: r[1], commits: r[2], pr: r[3], acceso: si(r[4]) }));
+  o.liderazgo = f('Liderazgo').map(r => ({ semana: r[1], evaluador: r[2], evaluado: r[3], puntaje: r[4], hecho: r[5] }));
+  o.eval360 = f('Eval360').map(r => ({ evaluador: r[1], evaluado: r[2], cumplimiento: r[3], calidad: r[4], comunicacion: r[5], ayuda: r[6], esfuerzo: r[7], hecho: r[8] }));
+  o.decisiones = Object.fromEntries(f('Decisiones').map(r => [s(r[0]), { nota: r[1], fundamento: r[2], sugerida: r[3], corte: r[4], fecha: s(r[5]).slice(0, 10) }]));
+  const d = validar(o);
+  d.semanal = ultimas(d.semanal, ['semana', 'est']);
+  return d;
+}
+
+/** Datos → filas. Un valor null indica "no tocar esta celda". */
+function aTablas(d) {
+  const b = v => (v ? 'Sí' : 'No');
+  return {
+    Parametros: ETIQUETAS.map(([k, t]) => [t, d.param[k]]),
+    Proyectos: d.proyectos.map(x => [x.equipo, x.comision, x.proyecto, x.repo, x.tablero, x.diseno, x.produccion, x.lider, x.tecnica ?? '', x.gestion ?? '', x.reflexion ?? '', x.defensa ?? '']),
+    Estudiantes: d.estudiantes.map(x => [x.est, x.equipo, x.usuario, x.rol, x.apellido || '', x.nombre || '', x.dni || '', x.correo || '', x.revisar || '']),
+    Semanal: d.semanal.map(x => [null, x.semana, x.est, x.hice, x.enlace, b(x.bloqueo), x.detalle, x.ia, x.proximo]),
+    GitHub: d.github.map(x => [x.semana, x.est, x.acceso ? x.commits : '', x.acceso ? x.pr : '', x.acceso ? 'si' : 'no']),
+    Liderazgo: d.liderazgo.map(x => [null, x.semana, x.evaluador, x.evaluado, x.puntaje ?? '', x.hecho]),
+    Eval360: d.eval360.map(x => [null, x.evaluador, x.evaluado, x.cumplimiento ?? '', x.calidad ?? '', x.comunicacion ?? '', x.ayuda ?? '', x.esfuerzo ?? '', x.hecho]),
+    Decisiones: Object.entries(d.decisiones).map(([k, x]) => [k, x.nota, x.fundamento, x.sugerida ?? '', x.corte ?? '', x.fecha]),
+  };
+}
+
+const claveFila = (hoja, f) => (HOJAS[hoja]?.clave || [0]).map(i => String(f[i] ?? '').trim()).join('|');
+
+/** Filas que hay que poner o quitar para pasar de unas tablas a otras. */
+function diferencias(antes, ahora) {
+  const r = {};
+  for (const k of Object.keys(ahora)) {
+    const a = new Map((antes[k] || []).map(f => [claveFila(k, f), JSON.stringify(f)])), n = new Map(ahora[k].map(f => [claveFila(k, f), f]));
+    const poner = [...n].filter(([c, f]) => a.get(c) !== JSON.stringify(f)).map(x => x[1]), quitar = [...a.keys()].filter(c => !n.has(c));
+    if (poner.length || quitar.length) r[k] = { poner, quitar };
+  }
+  return r;
+}
+
+/** CSV con punto y coma y coma decimal, como lo abre una planilla en español. */
+function csv(filas) {
+  const c = v => {
+    if (v === null || v === undefined) return '';
+    let t = typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : String(v);
+    if (typeof v !== 'number' && /^[=+\-@\t]/.test(t)) t = "'" + t; // evita que se lea como fórmula
+    return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  return '\ufeff' + filas.map(f => f.map(c).join(';')).join('\r\n');
+}
+
+return { HOJAS, LUNES, ETIQUETAS, limpiarDni, leerPersona, validar, desdeTablas, aTablas, claveFila, diferencias, csv, UNIFICADA };
+})();
+
+M['unificada.js'] = (() => {
+/** Lee la planilla unificada de proyectos: una pestaña por comisión y una fila por equipo, con integrantes y correos en texto libre. */
+const normal = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const texto = c => String(c?.v ?? '').replace(/\s+/g, ' ').trim();
+const enlace = c => (c?.url || (String(c?.v ?? '').match(/https?:\/\/\S+/) || [''])[0]).trim();
+
+// Nombres de pila frecuentes. Sirven para saber si alguien escribió "Nombre Apellido" o "Apellido Nombre".
+const PILA = new Set('abigail abril adrian adriana agustin agustina alan alberto alejandra alejandro alex alvaro amir ana andrea andres angel angela angeles antonella antonio ariel ayrton axel barbara beatriz belen benjamin brandon braian brian bruno camila candela candelaria carlos carolina casandra catalina cecilia celeste cesar christian claudia claudio cristian cristina damian daniel daniela dario david debora demian diana diego donato dylan eduardo elena elias emanuel emiliano emilia emma enrique enzo erika ernesto esteban esther eugenia eva ezequiel fabian fabiola fabricio fabrizio facundo federico felipe fernanda fernando florencia francesco francisco franco gabriel gabriela gaston gerardo german gian gisela gonzalo graciela guadalupe guido guillermo gustavo hector hernan hugo ignacio irene ivan jazmin javier jesica jessica jimena joaquin jonatan jonathan jorge jose juan juana julia julian juliana julieta julio karen kevin laura lautaro lautara leandro leo leonardo leonel lisandro lorena lucas lucia luciana luciano luis luisa magali maicol malena manuel marcela marcelo marcos marco maria mariana mariano mario martin martina matias mateo mauricio mauro maxi maximiliano maximo maycol melanie melany melina micaela miguel miguelina milagros mirta monica nadia nahiara nahuel natalia nazarena nestor nicolas noelia norma octavio omar oscar pablo pamela paola paolo patricia patricio paula paulo pedro rafael ramiro ramon raul ricardo rita roberto rocio rodrigo romina ruben sabrina samuel sandra santiago santino sebastian sergio silvia simon sixto sofia sol sonia sonny susana tamara thiago thomas tiago tobias tomas valentin valentina valeria vanesa veronica victor victoria virginia vladimir walter yamila yanina yerik yesica yuriangel'.split(' '));
+
+/** Separa "Ana Paz (Scrum Master), Leo Sosa(DEV)" en personas con su rol. */
+function leerIntegrantes(celda) {
+  const r = [];
+  for (const m of String(celda ?? '').matchAll(/([^(),;\n]+)(\([^)]*\)?)?/g)) {
+    const nombre = m[1].replace(/\s+/g, ' ').replace(/^[\s.\-–•]+|[\s.\-–•]+$/g, ''), rol = (m[2] || '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!nombre || /^(devs?|integrantes|equipo|roles?)$/i.test(nombre)) continue;
+    const previo = r[r.length - 1];
+    if (!nombre.includes(' ') && previo && !previo.completo.includes(' ') && !previo.rol) { previo.completo += ' ' + nombre; previo.rol = rol; continue; }
+    r.push({ completo: nombre, rol });
+  }
+  const sentido = r.map(p => {
+    const t = p.completo.split(' ').map(normal), a = PILA.has(t[0]), b = PILA.has(t[t.length - 1]);
+    return t.length < 2 ? 0 : a && !b ? 1 : b && !a ? -1 : 0;
+  }), total = sentido.reduce((x, y) => x + y, 0);
+  return r.map((p, i) => {
+    const t = p.completo.split(' '), v = sentido[i] || Math.sign(total) || 1, pila = x => PILA.has(normal(x));
+    let k = 1;
+    if (v > 0) while (k < t.length - 1 && pila(t[k])) k++;
+    else while (k < t.length - 1 && pila(t[t.length - 1 - k])) k++;
+    const [nombre, apellido] = t.length < 2 ? [t[0], ''] : v > 0 ? [t.slice(0, k).join(' '), t.slice(k).join(' ')] : [t.slice(t.length - k).join(' '), t.slice(0, t.length - k).join(' ')];
+    return { apellido, nombre, rol: p.rol, correo: '', revisar: sentido[i] ? '' : 'Confirmar cuál es el apellido' };
+  });
+}
+
+/** Asigna un correo solo cuando se parece al nombre de una única persona. */
+function asignarCorreos(personas, celda) {
+  const correos = [...new Set((String(celda ?? '').match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || []).map(x => x.toLowerCase()))], pares = [];
+  personas.forEach((p, i) => correos.forEach((c, j) => {
+    const local = normal(c.split('@')[0]).replace(/[^a-z]/g, '');
+    const puntos = normal(p.nombre + ' ' + p.apellido).split(/\s+/).filter(t => t.length > 2 && local.includes(t)).reduce((x, t) => x + t.length, 0);
+    if (puntos >= 4) pares.push({ i, j, puntos });
+  }));
+  const usados = new Set(), listos = new Set();
+  pares.sort((a, b) => b.puntos - a.puntos).forEach((x, _, todos) => {
+    if (usados.has(x.j) || listos.has(x.i)) return;
+    if (todos.some(y => y !== x && y.puntos === x.puntos && ((y.i === x.i && !usados.has(y.j)) || (y.j === x.j && !listos.has(y.i))))) return;
+    personas[x.i].correo = correos[x.j]; usados.add(x.j); listos.add(x.i);
+  });
+  return correos.filter((_, j) => !usados.has(j));
+}
+
+/** hojas: [{ nombre, filas: [[{ v, url }]] }] → { equipos, omitidos } */
+function leerUnificada(hojas) {
+  const equipos = [], omitidos = [];
+  for (const h of hojas) {
+    const n = h.filas.slice(0, 15).findIndex(f => f.some(c => /^integrantes/i.test(texto(c))));
+    if (n < 0) continue;
+    const donde = re => h.filas[n].findIndex(c => re.test(texto(c)));
+    const c = { nro: donde(/^nro/i), gente: donde(/^integrantes/i), correos: donde(/^mails?|^correos?/i), app: donde(/^nombre app/i), repo: donde(/repositorio/i), tablero: donde(/trello|tablero/i), diseno: donde(/padlet|figma|diseño/i), produccion: donde(/producci[oó]n/i) };
+    const comision = h.nombre.trim(), prefijo = (comision.match(/\d+/) || [''])[0];
+    h.filas.slice(n + 1).forEach((f, i) => {
+      if (!texto(f[c.gente])) return;
+      const nro = parseInt(texto(f[c.nro]), 10) || i + 1, equipo = prefijo ? `C${prefijo}-${nro}` : `${comision} ${nro}`, proyecto = texto(f[c.app]).replace(/^["“”\s]+|["“”\s]+$/g, '');
+      if (/abandon/i.test(proyecto)) { omitidos.push(`${equipo}: figura «${proyecto}»`); return; }
+      const personas = leerIntegrantes(f[c.gente].v);
+      asignarCorreos(personas, f[c.correos]?.v);
+      equipos.push({ equipo, comision, proyecto, repo: enlace(f[c.repo]), tablero: enlace(f[c.tablero]), diseno: enlace(f[c.diseno]), produccion: enlace(f[c.produccion]), personas });
+    });
+  }
+  return { equipos, omitidos };
+}
+
+const fichas = p => new Set(normal(`${p.nombre} ${p.apellido}`).split(/\s+/).filter(Boolean));
+const misma = (a, b) => { const x = fichas(a), y = fichas(b), c = [...x].filter(t => y.has(t)).length; return c >= 2 && c === Math.min(x.size, y.size); };
+
+/** Suma lo nuevo a los datos. No borra a nadie ni pisa lo que el docente ya cargó. Devuelve un informe. */
+function combinar(d, { equipos, omitidos }) {
+  const r = { equipos: 0, estudiantes: 0, avisos: omitidos.map(x => 'No se cargó ' + x + '.') };
+  let n = 1;
+  const usados = new Set(d.estudiantes.map(s => s.est));
+  const codigo = () => { while (usados.has('E' + n)) n++; usados.add('E' + n); return 'E' + n; };
+  for (const q of equipos) {
+    let e = d.proyectos.find(x => x.equipo === q.equipo);
+    if (!e) { d.proyectos.push(e = { equipo: q.equipo, comision: '', proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', tecnica: null, gestion: null, reflexion: null, defensa: null }); r.equipos++; }
+    for (const k of ['comision', 'proyecto', 'repo', 'tablero', 'diseno', 'produccion']) if (q[k]) e[k] = q[k];
+    const previos = d.estudiantes.filter(s => s.equipo === q.equipo), vistos = new Set();
+    for (const p of q.personas) {
+      let s = previos.find(x => !vistos.has(x.est) && misma(x, p));
+      if (!s) { d.estudiantes.push(s = { est: codigo(), equipo: q.equipo, usuario: '', rol: p.rol, apellido: p.apellido, nombre: p.nombre, dni: '', correo: p.correo, revisar: p.revisar }); r.estudiantes++; }
+      else { if (!s.correo) s.correo = p.correo; if (!s.rol) s.rol = p.rol; }
+      vistos.add(s.est);
+      if (!e.lider && /\bSM\b|scrum/i.test(p.rol)) e.lider = s.est;
+    }
+    const falta = previos.filter(s => !vistos.has(s.est));
+    if (falta.length) r.avisos.push(`${q.equipo}: ya no figuran en la planilla unificada ${falta.map(s => `${s.nombre} ${s.apellido}`.trim() || s.est).join(', ')}. No se borraron.`);
+  }
+  return r;
+}
+
+return { normal, leerIntegrantes, asignarCorreos, leerUnificada, combinar };
+})();
+
+M['github.js'] = (() => {
+/** Consulta los repositorios. Cuenta commits sin fusiones ni bots y PR integrados que aprobó otra persona. */
+const MAX_RAMAS = 30;
+
+const limpiarRepo = r => String(r || '').trim().replace(/^https?:[/]{2}(www\.)?github\.com[/]/i, '').replace(/^([^/\s]+\/[^/\s]+)\/.*$/, '$1').replace(/(\.git)?\/*$/, '');
+
+async function paginas(ruta, token, seguir) {
+  const headers = { Accept: 'application/vnd.github+json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  let todo = [];
+  for (let n = 1; ; n++) {
+    let r;
+    try {
+      r = await fetch('https://api.github.com' + ruta + (ruta.includes('?') ? '&' : '?') + 'per_page=100&page=' + n, { headers, cache: 'no-store' });
+    } catch { throw new Error('No hay conexión con GitHub'); }
+    if (r.status === 409) return [];
+    if (r.status === 401) throw new Error('GitHub no aceptó la clave');
+    if (r.status === 404) throw new Error('El repositorio no existe o es privado');
+    if (r.status === 403 || r.status === 429) throw Object.assign(new Error('GitHub limitó las consultas. Probá más tarde o usá una clave de solo lectura'), { cortar: true });
+    if (!r.ok) throw new Error('GitHub respondió con el error ' + r.status);
+    const d = await r.json();
+    todo = todo.concat(seguir ? d.filter(seguir) : d);
+    if (d.length < 100 || (seguir && !seguir(d[d.length - 1]))) return todo;
+  }
+}
+
+async function contar(repo, desde, hasta, token) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('El repositorio debe escribirse como usuario/repositorio');
+  const base = '/repos/' + repo, vistos = new Set(), commits = {}, pr = {};
+  const ramas = await paginas(base + '/branches', token);
+  if (ramas.length > MAX_RAMAS) throw new Error(`Tiene más de ${MAX_RAMAS} ramas: hay que contarlo a mano`);
+  for (const b of ramas) {
+    const lista = await paginas(`${base}/commits?sha=${encodeURIComponent(b.name)}&since=${desde.toISOString()}&until=${new Date(hasta - 1000).toISOString()}`, token);
+    for (const x of lista) {
+      if (vistos.has(x.sha) || x.parents.length > 1 || x.author?.type === 'Bot') continue;
+      vistos.add(x.sha);
+      const u = (x.author?.login || x.commit.author?.email || 'desconocido').toLowerCase();
+      commits[u] = (commits[u] || 0) + 1;
+    }
+  }
+  for (const x of await paginas(base + '/pulls?state=closed&sort=updated&direction=desc', token, y => new Date(y.updated_at) >= desde)) {
+    if (!x.merged_at || !x.user || x.user.type === 'Bot') continue;
+    const m = new Date(x.merged_at);
+    if (m < desde || m >= hasta) continue;
+    const autor = x.user.login.toLowerCase();
+    const rev = await paginas(`${base}/pulls/${x.number}/reviews`, token);
+    if (rev.some(r => r.state === 'APPROVED' && r.user && r.user.type !== 'Bot' && r.user.login.toLowerCase() !== autor)) pr[autor] = (pr[autor] || 0) + 1;
+  }
+  return { commits, pr };
+}
+
+return { limpiarRepo, contar };
+})();
+
+const { HOJAS, ETIQUETAS, LUNES, UNIFICADA, desdeTablas, aTablas, diferencias, claveFila, limpiarDni } = M['tablas.js'];
+const { calcular, PARAMETROS, SEMANAS } = M['motor.js'];
+const { leerUnificada, combinar } = M['unificada.js'];
+const { limpiarRepo } = M['github.js'];
+const MAX_RAMAS = 30, LIMITE_MS = 240000;
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Semáforos')
+    .addItem('Abrir el panel', 'abrirPanel')
+    .addSeparator()
+    .addItem('1. Preparar la planilla', 'preparar')
+    .addItem('2. Traer equipos de la planilla unificada', 'menuUnificada')
+    .addItem('3. Crear formularios o actualizar sus listas', 'menuFormularios')
+    .addItem('4. Guardar la clave de GitHub', 'guardarClave')
+    .addItem('5. Programar la actualización', 'programar')
+    .addSeparator()
+    .addItem('Actualizar ahora', 'menuActualizar')
+    .addToUi();
+}
+
+/* ---------- Panel ---------- */
+
+function abrirPanel() {
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutputFromFile('Panel').setWidth(1240).setHeight(760), 'Semáforos de proyectos');
+}
+/** Permite abrir el panel en el celular. Implementar como aplicación web: "Ejecutar como: yo" y "Acceso: solo yo". */
+function doGet() {
+  if (!esDocente_()) return HtmlService.createHtmlOutput('<p>Este panel es solo para el docente. Al implementarlo, elegí «Solo yo».</p>');
+  return HtmlService.createHtmlOutputFromFile('Panel').setTitle('Semáforos de proyectos').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+function esDocente_() {
+  const a = Session.getActiveUser().getEmail();
+  return !!a && a === Session.getEffectiveUser().getEmail();
+}
+function exigirDocente_() { if (!esDocente_()) throw new Error('Solo el docente puede usar el panel'); }
+
+function panelLeer() {
+  exigirDocente_();
+  preparar_();
+  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), unificada: unificada_(), formularios: enlaces_() };
+}
+function panelGuardar(cambios) {
+  exigirDocente_();
+  conTurno_(() => { aplicar_(cambios); resultados_(); });
+  return true;
+}
+function panelUnificada(enlace) {
+  exigirDocente_();
+  if (enlace) aplicar_({ Parametros: { poner: [[UNIFICADA, enlace]], quitar: [] } });
+  return traerUnificada_();
+}
+function panelFormularios() { exigirDocente_(); return conTurno_(() => { const n = respuestas_(); resultados_(); return n; }); }
+function panelGithub(semana) { exigirDocente_(); return iniciarGithub_(Number(semana)); }
+
+/* ---------- Pestañas ---------- */
+
+function preparar() {
+  preparar_();
+  avisar_('La planilla está lista.\n\nEn la pestaña Parametros, cargá el lunes de la semana 1 y pegá el enlace a tu planilla unificada. Después seguí con el paso 2.');
+}
+function preparar_() {
+  const libro = SpreadsheetApp.getActive();
+  if (!libro.getSheetByName('Parametros')) {
+    const h = libro.insertSheet('Parametros'), filas = ETIQUETAS.map(([k, t]) => [t, PARAMETROS[k]]).concat([[UNIFICADA, '']]);
+    h.getRange(1, 1, 1, 2).setValues([['parametro', 'valor']]);
+    h.getRange(2, 1, filas.length, 2).setValues(filas);
+    h.setFrozenRows(1); h.setColumnWidth(1, 320); h.setColumnWidth(2, 320);
+  }
+  Object.keys(HOJAS).forEach(n => {
+    if (libro.getSheetByName(n)) return;
+    const h = libro.insertSheet(n), q = HOJAS[n];
+    h.getRange(1, 1, 1, q.col.length).setValues([q.col]).setFontWeight('bold');
+    h.setFrozenRows(1);
+    // El texto se guarda como texto: un DNI o un código no se convierten en número ni en fecha
+    q.col.forEach((_, i) => { if (q.numeros.indexOf(i) < 0) h.getRange(2, i + 1, h.getMaxRows() - 1, 1).setNumberFormat('@'); });
+  });
+}
+function hoja_(n) {
+  const h = SpreadsheetApp.getActive().getSheetByName(n);
+  if (!h) throw new Error('Falta la pestaña ' + n + '. Usá «Preparar la planilla»');
+  return h;
+}
+function tablas_() {
+  const zona = SpreadsheetApp.getActive().getSpreadsheetTimeZone(), r = {};
+  ['Parametros'].concat(Object.keys(HOJAS)).forEach(n => {
+    r[n] = hoja_(n).getDataRange().getValues().map(f => f.map(c => (c instanceof Date ? Utilities.formatDate(c, zona, 'yyyy-MM-dd') : c)));
+  });
+  return r;
+}
+const datos_ = () => desdeTablas(tablas_());
+
+/** Un espacio inicial evita que un texto escrito por otra persona se ejecute como fórmula. */
+function celda_(v) {
+  if (v === null || v === undefined) return '';
+  return typeof v === 'string' && /^[=+\-@]/.test(v) ? ' ' + v : v;
+}
+
+/** Cambia solo las filas indicadas. Conserva las demás y las columnas que haya agregado el docente. */
+function aplicar_(cambios) {
+  Object.keys(cambios).forEach(n => {
+    if (n !== 'Parametros' && !HOJAS[n]) return;
+    const h = hoja_(n), ancho = Math.max(h.getLastColumn(), n === 'Parametros' ? 2 : HOJAS[n].col.length), { poner = [], quitar = [] } = cambios[n];
+    const antes = h.getLastRow() - 1, filas = antes > 0 ? h.getRange(2, 1, antes, ancho).getValues() : [], indice = {};
+    filas.forEach((f, i) => { indice[claveFila(n, f)] = i; });
+    quitar.forEach(k => { if (k in indice) { filas[indice[k]] = null; delete indice[k]; } });
+    poner.forEach(f => {
+      const k = claveFila(n, f);
+      if (!(k in indice)) { indice[k] = filas.length; filas.push(Array(ancho).fill('')); if (f[0] === null) filas[filas.length - 1][0] = new Date(); }
+      const d = filas[indice[k]];
+      f.forEach((v, i) => { if (v !== null) d[i] = n === 'Parametros' && f[0] === LUNES && i === 1 ? fecha_(v) : celda_(v); });
+    });
+    const quedan = filas.filter(f => f && f.some(c => c !== '')).map(f => f.map(celda_));
+    if (antes > 0) h.getRange(2, 1, antes, ancho).clearContent();
+    if (!quedan.length) return;
+    if (h.getMaxRows() < quedan.length + 1) h.insertRowsAfter(h.getMaxRows(), quedan.length + 1 - h.getMaxRows());
+    h.getRange(2, 1, quedan.length, ancho).setValues(quedan);
+  });
+}
+function fecha_(t) { const m = String(t).match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? new Date(+m[1], m[2] - 1, +m[3]) : ''; }
+function conTurno_(f) {
+  const t = LockService.getScriptLock();
+  t.waitLock(30000);
+  try { return f(); } finally { SpreadsheetApp.flush(); t.releaseLock(); }
+}
+
+/* ---------- Resultados a la vista en la planilla ---------- */
+
+const COLOR = { Verde: '#cdeed8', Amarillo: '#ffefb3', Rojo: '#ffd2cd', Pendiente: '#e6eae7' };
+function resultados_() {
+  const d = datos_(), r = calcular(d), ficha = {};
+  d.estudiantes.forEach(s => { ficha[s.est] = s; });
+  const x2 = v => (v === null || v === undefined || v === '' ? '' : Math.round(v * 100) / 100), sem = [], cie = [];
+  Object.values(r.equipos).forEach(e => e.integrantes.forEach(x => {
+    const s = ficha[x.est], k = d.decisiones[x.est], quien = [e.comision, e.equipo, e.proyecto, x.est, s.apellido, s.nombre];
+    sem.push({ c: x.estado, f: quien.concat([x.estado, x.motivo, x.commits, x.pr, x.filas.filter(y => y.informe).length, x2(x.cumplimiento)]) });
+    cie.push({ c: x.colorNota, f: quien.concat([s.dni, x2(e.nota), x2(x.factor), x2(x.sugerida), k ? k.nota : '', k ? k.fundamento : '', x.revisar || '']) });
+  }));
+  const base = ['comision', 'equipo', 'proyecto', 'codigo', 'apellido', 'nombre'];
+  tablero_('Semaforo', base.concat(['estado', 'motivo', 'commits', 'pr_aprobados', 'informes', 'cumplimiento']), sem, 7);
+  tablero_('Cierre', base.concat(['dni', 'nota_grupal', 'factor', 'nota_sugerida', 'nota_decidida', 'fundamento', 'para_revisar']), cie, 10, 7);
+}
+function tablero_(n, titulos, filas, columna, dni) {
+  const libro = SpreadsheetApp.getActive(), h = libro.getSheetByName(n) || libro.insertSheet(n);
+  h.clear();
+  h.getRange(1, 1, 1, titulos.length).setValues([titulos]).setFontWeight('bold');
+  h.setFrozenRows(1);
+  if (!filas.length) return;
+  if (h.getMaxRows() < filas.length + 1) h.insertRowsAfter(h.getMaxRows(), filas.length + 1 - h.getMaxRows());
+  if (dni) h.getRange(2, dni, filas.length, 1).setNumberFormat('@');
+  h.getRange(2, 1, filas.length, titulos.length).setValues(filas.map(x => x.f.map(celda_)));
+  h.getRange(2, columna, filas.length, 1).setBackgrounds(filas.map(x => [COLOR[x.c] || COLOR.Pendiente]));
+}
+
+/* ---------- Planilla unificada ---------- */
+
+function unificada_() {
+  const f = hoja_('Parametros').getDataRange().getValues().find(x => x[0] === UNIFICADA);
+  return f ? String(f[1]).trim() : '';
+}
+function traerUnificada_() {
+  const enlace = unificada_();
+  if (!enlace) throw new Error('Falta el enlace a la planilla unificada en la pestaña Parametros');
+  let libro;
+  try { libro = /^https?:/.test(enlace) ? SpreadsheetApp.openByUrl(enlace) : SpreadsheetApp.openById(enlace); } catch (e) { throw new Error('No se pudo abrir la planilla unificada. Revisá el enlace y que tu cuenta tenga acceso'); }
+  const u = leerUnificada(libro.getSheets().filter(h => h.getLastRow() > 0).map(h => {
+    const rango = h.getDataRange(), t = rango.getDisplayValues(), rico = rango.getRichTextValues();
+    return { nombre: h.getName(), filas: t.map((f, i) => f.map((v, j) => ({ v: v, url: (rico[i][j] && rico[i][j].getLinkUrl()) || '' }))) };
+  }));
+  if (!u.equipos.length) throw new Error('No encontré equipos. Cada pestaña necesita una columna que empiece con «Integrantes»');
+  return conTurno_(() => {
+    const d = datos_(), antes = aTablas(d), r = combinar(d, u);
+    aplicar_(diferencias(antes, aTablas(d)));
+    resultados_();
+    return r;
+  });
+}
+function menuUnificada() {
+  preparar_();
+  try {
+    const r = traerUnificada_();
+    avisar_('Equipos nuevos: ' + r.equipos + '. Estudiantes nuevos: ' + r.estudiantes + '.' + (r.avisos.length ? '\n\n' + r.avisos.join('\n') : ''));
+  } catch (e) { avisar_(e.message); }
+}
+
+/* ---------- Formularios ---------- */
+
+const FORMS = { FORM_DATOS: 'Tus datos', FORM_SEMANAL: 'Informe semanal', FORM_LIDERAZGO: 'Evaluación de liderazgo', FORM_360: 'Evaluación 360 de cierre' };
+const propiedades_ = () => PropertiesService.getScriptProperties();
+
+function menuFormularios() {
+  const d = datos_();
+  if (!d.estudiantes.length) { avisar_('Primero cargá los estudiantes.'); return; }
+  crearFormularios_(d);
+  avisar_('Enlaces para compartir con el curso:\n\n' + enlaces_().map(x => x[0] + ': ' + x[1]).join('\n'));
+}
+function personas_(d) {
+  return d.estudiantes.slice().sort((a, b) => (a.equipo + a.apellido).localeCompare(b.equipo + b.apellido)).map(s => s.est + ' · ' + [s.apellido, s.nombre].filter(String).join(', ') + ' · ' + s.equipo);
+}
+function crearFormularios_(d) {
+  const p = propiedades_(), gente = personas_(d), semanas = Array.from({ length: SEMANAS }, (_, i) => String(d.param.ini + i));
+  if (p.getProperty('FORM_DATOS')) {
+    Object.keys(FORMS).forEach(k => FormApp.openById(p.getProperty(k)).getItems(FormApp.ItemType.LIST).forEach(i => {
+      i.asListItem().setChoiceValues(i.getTitle() === 'Semana' ? semanas : gente);
+    }));
+    return;
+  }
+  const nuevo = (t, x) => {
+    const f = FormApp.create(t).setDescription(x).setCollectEmail(true);
+    try { f.setPublished(true); } catch (e) { /* versiones anteriores ya lo publican */ }
+    return f;
+  };
+  const lista = (f, t, v) => f.addListItem().setTitle(t).setChoiceValues(v).setRequired(true);
+  const texto = (f, t, si) => f.addTextItem().setTitle(t).setRequired(si);
+  const largo = (f, t, si) => f.addParagraphTextItem().setTitle(t).setRequired(si);
+  const escala = (f, t) => f.addScaleItem().setTitle(t).setBounds(1, 5).setLabels('Nada', 'Totalmente').setRequired(true);
+
+  const a = nuevo(FORMS.FORM_DATOS, 'Completalo una vez. Solo el docente ve tus respuestas.');
+  lista(a, '¿Quién sos?', gente); texto(a, 'Apellido', true); texto(a, 'Nombre', true); texto(a, 'DNI, sin puntos', true); texto(a, 'Tu usuario de GitHub (no el correo)', true);
+  const s = nuevo(FORMS.FORM_SEMANAL, 'Completalo cada semana.');
+  lista(s, 'Semana', semanas); lista(s, '¿Quién sos?', gente); largo(s, '¿Qué completaste esta semana?', true); texto(s, 'Enlace a la evidencia (PR, commit o tarea)', true);
+  s.addMultipleChoiceItem().setTitle('¿Tenés un bloqueo que no podés resolver?').setChoiceValues(['No', 'Sí']).setRequired(true);
+  largo(s, 'Si tenés un bloqueo, contá cuál es', false); largo(s, '¿Usaste IA? Contá para qué y qué revisaste', true); largo(s, '¿Cuál es tu próximo paso?', true);
+  const l = nuevo(FORMS.FORM_LIDERAZGO, 'Quien lidera evalúa cada semana a sus integrantes. Los integrantes evalúan a quien lidera cuando el docente lo pide. Enviá una respuesta por persona.');
+  lista(l, 'Semana', semanas); lista(l, '¿Quién sos?', gente); lista(l, '¿A quién evaluás?', gente); escala(l, '¿Cumplió lo que acordaron para la semana?'); largo(l, 'Un hecho concreto que lo muestre', true);
+  const e = nuevo(FORMS.FORM_360, 'Enviá una respuesta por cada integrante de tu equipo, incluida tu propia parte. Los puntos de esfuerzo de todo el equipo tienen que sumar 100.');
+  lista(e, '¿Quién sos?', gente); lista(e, '¿A quién evaluás?', gente);
+  ['Cumplió con lo que se comprometió', 'La calidad de su trabajo fue adecuada', 'Se comunicó a tiempo', 'Ayudó a otros integrantes'].forEach(t => escala(e, t));
+  texto(e, 'De 100 puntos de esfuerzo del equipo, ¿cuántos le asignás?', true).setValidation(FormApp.createTextValidation().requireNumberBetween(0, 100).build());
+  largo(e, 'Un hecho concreto que lo muestre', true);
+  p.setProperties({ FORM_DATOS: a.getId(), FORM_SEMANAL: s.getId(), FORM_LIDERAZGO: l.getId(), FORM_360: e.getId() });
+}
+function enlaces_() {
+  const p = propiedades_();
+  return Object.keys(FORMS).filter(k => p.getProperty(k)).map(k => { try { return [FORMS[k], FormApp.openById(p.getProperty(k)).getPublishedUrl()]; } catch (e) { return [FORMS[k], '']; } });
+}
+
+/** Suma las respuestas nuevas. Si alguien respondió dos veces, vale la última. Devuelve cuántas leyó y qué conviene revisar. */
+function respuestas_() {
+  const p = propiedades_(), d = datos_(), est = {}, nuevas = {}, avisos = [], cod = t => String(t || '').split(' · ')[0].trim();
+  let total = 0;
+  d.estudiantes.forEach(s => { est[s.est] = s; });
+  Object.keys(FORMS).forEach(k => {
+    if (!p.getProperty(k)) return;
+    const form = FormApp.openById(p.getProperty(k)), orden = form.getItems().map(i => i.getId()), desde = Number(p.getProperty(k + '_HASTA') || 0);
+    const lista = (desde ? form.getResponses(new Date(desde)) : form.getResponses()).filter(r => r.getTimestamp().getTime() > desde);
+    lista.forEach(r => {
+      const v = {};
+      r.getItemResponses().forEach(x => { v[x.getItem().getId()] = x.getResponse(); });
+      const f = orden.map(i => (v[i] === undefined || v[i] === null ? '' : v[i])), correo = String(r.getRespondentEmail() || '').toLowerCase(), hora = r.getTimestamp();
+      const i = k === 'FORM_DATOS' || k === 'FORM_360' ? 0 : 1, yo = cod(f[i]), s = est[yo];
+      total++;
+      if (!s) { avisos.push(FORMS[k] + ': una respuesta de ' + yo + ', que no está en la lista'); return; }
+      const nombre = [s.apellido, s.nombre].filter(String).join(', ') || yo;
+      if (k === 'FORM_DATOS') {
+        const dni = limpiarDni(f[3]), otro = d.estudiantes.find(x => x.dni === dni && x !== s);
+        if (otro) { avisos.push(nombre + ': su DNI ya figura en ' + otro.est + '. No se cargó'); return; }
+        if (s.dni && s.dni !== dni) { avisos.push(nombre + ': envió un DNI distinto del cargado. No se cambió'); return; }
+        if (s.correo && correo && s.correo.toLowerCase() !== correo) avisos.push(nombre + ': completó sus datos desde ' + correo + '. Antes figuraba ' + s.correo);
+        Object.assign(s, { apellido: String(f[1]).trim(), nombre: String(f[2]).trim(), dni: dni, usuario: String(f[4]).trim().replace(/^@|^https?:\/\/(www\.)?github\.com\//i, '').replace(/\/.*$/, ''), correo: correo || s.correo, revisar: '' });
+        return;
+      }
+      if (correo && s.correo && correo !== s.correo.toLowerCase()) avisos.push(FORMS[k] + ': respondieron por ' + nombre + ' desde ' + correo);
+      const fila = [hora].concat(f), n = x => (x === '' ? '' : Number(String(x).replace(',', '.')));
+      fila[i + 1] = yo;
+      if (k === 'FORM_SEMANAL') fila[1] = n(fila[1]);
+      if (k === 'FORM_LIDERAZGO') { fila[1] = n(fila[1]); fila[3] = cod(fila[3]); fila[4] = n(fila[4]); }
+      if (k === 'FORM_360') { fila[2] = cod(fila[2]); for (let j = 3; j < 8; j++) fila[j] = n(fila[j]); if (fila[1] === fila[2]) for (let j = 3; j < 7; j++) fila[j] = ''; }
+      const hoja = { FORM_SEMANAL: 'Semanal', FORM_LIDERAZGO: 'Liderazgo', FORM_360: 'Eval360' }[k];
+      (nuevas[hoja] = nuevas[hoja] || { poner: [], quitar: [] }).poner.push(fila);
+    });
+    if (lista.length) nuevas[k] = Math.max.apply(null, lista.map(r => r.getTimestamp().getTime()));
+  });
+  nuevas.Estudiantes = { poner: aTablas(d).Estudiantes, quitar: [] };
+  aplicar_(nuevas);
+  Object.keys(FORMS).forEach(k => { if (nuevas[k]) p.setProperty(k + '_HASTA', String(nuevas[k])); });
+  return { total: total, avisos: avisos };
+}
+
+/* ---------- GitHub ---------- */
+
+function guardarClave() {
+  const ui = SpreadsheetApp.getUi(), r = ui.prompt('Clave de GitHub', 'Pegá una clave de solo lectura. Se guarda en las propiedades del script, no en la planilla. Dejalo vacío para borrarla.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const t = r.getResponseText().trim();
+  if (t) propiedades_().setProperty('GITHUB_TOKEN', t); else propiedades_().deleteProperty('GITHUB_TOKEN');
+  avisar_(t ? 'Clave guardada.' : 'Clave borrada.');
+}
+
+/** Con muchos equipos la lectura puede llevar varios minutos: se hace por partes y continúa sola. */
+function iniciarGithub_(semana) {
+  const d = datos_();
+  if (!d.param.lunes) throw new Error('Falta el lunes de la semana 1');
+  propiedades_().setProperty('COLA', JSON.stringify({ semana: semana, equipos: d.proyectos.map(e => e.equipo), avisos: [], listos: 0 }));
+  return seguirGithub();
+}
+function seguirGithub() {
+  quitarActivador_('seguirGithub');
+  const p = propiedades_(), cola = JSON.parse(p.getProperty('COLA') || 'null'), inicio = Date.now();
+  if (!cola) return { listos: 0, faltan: 0, avisos: [] };
+  const d = datos_(), poner = [], vistos = {};
+  const desde = fecha_(d.param.lunes); desde.setDate(desde.getDate() + (cola.semana - 1) * 7);
+  const hasta = new Date(desde); hasta.setDate(hasta.getDate() + 7);
+  while (cola.equipos.length && Date.now() - inicio < LIMITE_MS) {
+    const nombre = cola.equipos.shift(), e = d.proyectos.find(x => x.equipo === nombre), gente = d.estudiantes.filter(s => s.equipo === nombre), porUsuario = {};
+    if (!e) continue;
+    const repo = limpiarRepo(e.repo);
+    try {
+      if (!repo) throw new Error('Falta el repositorio');
+      const c = vistos[repo] = vistos[repo] || contar_(repo, desde, hasta);
+      gente.forEach(s => {
+        const u = s.usuario.toLowerCase();
+        porUsuario[u] = true;
+        poner.push([cola.semana, s.est, u ? c.commits[u] || 0 : '', u ? c.pr[u] || 0 : '', u ? 'si' : 'no']);
+      });
+      const otras = Object.keys(Object.assign({}, c.commits, c.pr)).filter(u => !porUsuario[u]);
+      if (otras.length) cola.avisos.push(nombre + ': cuentas sin vincular, ' + otras.join(', '));
+    } catch (err) {
+      cola.avisos.push(nombre + ': ' + (err.message || err));
+      if (err.cortar) { cola.equipos.forEach(x => cola.avisos.push(x + ': sin leer')); cola.equipos = []; }
+    }
+    cola.listos++;
+  }
+  conTurno_(() => { if (poner.length) aplicar_({ GitHub: { poner: poner, quitar: [] } }); avisosGithub_(cola); resultados_(); });
+  if (cola.equipos.length) {
+    p.setProperty('COLA', JSON.stringify(cola));
+    ScriptApp.newTrigger('seguirGithub').timeBased().after(60000).create();
+  } else p.deleteProperty('COLA');
+  return { listos: cola.listos, faltan: cola.equipos.length, avisos: cola.avisos };
+}
+function avisosGithub_(cola) {
+  const libro = SpreadsheetApp.getActive(), h = libro.getSheetByName('Avisos_GitHub') || libro.insertSheet('Avisos_GitHub');
+  h.clear();
+  const f = [['Semana ' + cola.semana + (cola.equipos.length ? ', faltan ' + cola.equipos.length + ' equipos' : '')]].concat(cola.avisos.map(x => [celda_(x)]));
+  h.getRange(1, 1, f.length, 1).setValues(f);
+}
+
+/** Commits: sin fusiones ni bots, en todas las ramas. PR: integrados y aprobados por otra persona. */
+function contar_(repo, desde, hasta) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('El repositorio debe escribirse como usuario/repositorio');
+  const vistos = {}, commits = {}, pr = {}, base = '/repos/' + repo;
+  const ramas = paginas_(base + '/branches');
+  if (ramas.length > MAX_RAMAS) throw new Error('Tiene más de ' + MAX_RAMAS + ' ramas: hay que contarlo a mano');
+  ramas.forEach(b => paginas_(base + '/commits?sha=' + encodeURIComponent(b.name) + '&since=' + desde.toISOString() + '&until=' + new Date(hasta - 1000).toISOString()).forEach(x => {
+    if (vistos[x.sha] || x.parents.length > 1 || (x.author && x.author.type === 'Bot')) return;
+    vistos[x.sha] = true;
+    const u = x.author ? x.author.login.toLowerCase() : (x.commit.author.email || 'desconocido').toLowerCase();
+    commits[u] = (commits[u] || 0) + 1;
+  }));
+  paginas_(base + '/pulls?state=closed&sort=updated&direction=desc', x => new Date(x.updated_at) >= desde).forEach(x => {
+    if (!x.merged_at || !x.user || x.user.type === 'Bot') return;
+    const m = new Date(x.merged_at), autor = x.user.login.toLowerCase();
+    if (m < desde || m >= hasta) return;
+    if (paginas_(base + '/pulls/' + x.number + '/reviews').some(r => r.state === 'APPROVED' && r.user && r.user.type !== 'Bot' && r.user.login.toLowerCase() !== autor)) pr[autor] = (pr[autor] || 0) + 1;
+  });
+  return { commits: commits, pr: pr };
+}
+function paginas_(ruta, seguir) {
+  const clave = propiedades_().getProperty('GITHUB_TOKEN'), headers = { Accept: 'application/vnd.github+json' };
+  if (clave) headers.Authorization = 'Bearer ' + clave;
+  let todo = [];
+  for (let n = 1; ; n++) {
+    const r = UrlFetchApp.fetch('https://api.github.com' + ruta + (ruta.indexOf('?') < 0 ? '?' : '&') + 'per_page=100&page=' + n, { headers: headers, muteHttpExceptions: true }), k = r.getResponseCode();
+    if (k === 409) return [];
+    if (k === 404) throw new Error('El repositorio no existe o es privado');
+    const cortar = t => Object.assign(new Error(t), { cortar: true });
+    if (k === 401) throw cortar('GitHub no aceptó la clave');
+    if (k === 403 || k === 429) throw cortar(clave ? 'GitHub limitó las consultas. Probá más tarde' : 'GitHub limitó las consultas. Guardá una clave de solo lectura desde el menú Semáforos');
+    if (k !== 200) throw new Error('GitHub respondió con el error ' + k);
+    const d = JSON.parse(r.getContentText());
+    todo = todo.concat(seguir ? d.filter(seguir) : d);
+    if (d.length < 100 || (seguir && !seguir(d[d.length - 1]))) return todo;
+  }
+}
+
+/* ---------- Actualización automática ---------- */
+
+function programar() {
+  ['cadaDia', 'cadaLunes'].forEach(quitarActivador_);
+  ScriptApp.newTrigger('cadaDia').timeBased().everyDays(1).atHour(5).create();
+  ScriptApp.newTrigger('cadaLunes').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(6).create();
+  avisar_('Programado. Las respuestas de los formularios se leen todos los días. Cada lunes se leen los repositorios y se calcula la semana que terminó.');
+}
+function quitarActivador_(n) { ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === n).forEach(t => ScriptApp.deleteTrigger(t)); }
+function cadaDia() { conTurno_(() => { respuestas_(); resultados_(); }); }
+function cadaLunes() {
+  const p = datos_().param;
+  if (!p.lunes) return;
+  const semana = Math.floor(Math.round((Date.now() - fecha_(p.lunes)) / 864e5) / 7);
+  if (semana < p.ini || semana > p.ini + SEMANAS - 1) return;
+  conTurno_(() => { respuestas_(); aplicar_({ Parametros: { poner: [['Semana actual', semana]], quitar: [] } }); });
+  iniciarGithub_(semana);
+}
+function menuActualizar() {
+  try {
+    const f = panelFormularios(), g = iniciarGithub_(datos_().param.act), a = f.avisos.concat(g.avisos);
+    avisar_('Respuestas nuevas: ' + f.total + '. Repositorios leídos: ' + g.listos + (g.faltan ? '. Faltan ' + g.faltan + ': continúa sola en un minuto' : '') + '.' + (a.length ? '\n\nPara revisar:\n' + a.slice(0, 25).join('\n') : ''));
+  } catch (e) { avisar_(e.message); }
+}
+function avisar_(t) { SpreadsheetApp.getUi().alert(t); }
