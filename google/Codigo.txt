@@ -683,8 +683,83 @@ function armarCorreo(d, datos, est, ia, enlaces, pend = null) {
 return { DURACION, SPRINTS, SPRINTS_MINIMOS, ENTREGAS, MINIMO, MAXIMO, ESTADOS, PROPIAS, sprintDe, hayTraba, rolesCompletos, tamanoCorrecto, datosFaltantes, analizar, faltas, evaluar, seFreno, verDni, sinNombres, datosInforme, INSTRUCCIONES, ESQUEMA, textoSeguro, armarCorreo };
 })();
 
+M['informe.js'] = (() => {
+/** Informes detallados por estudiante, por equipo y generales. Devuelve partes que se muestran en pantalla o se pasan a texto. No usa la red. */
+const { analizar, evaluar, hayTraba, verDni } = M['scrum.js'];
+
+const n2 = v => (v === null || v === undefined ? '—' : v.toFixed(2).replace('.', ',')), pc = v => (v === null || v === undefined ? '—' : Math.round(v * 100) + ' %');
+const quien = s => [s?.apellido, s?.nombre].filter(Boolean).join(', ') || s?.est || '';
+const persona = (d, c) => d.estudiantes.find(s => s.est === c);
+const sino = v => (v ? 'Sí' : 'No');
+const contexto = (d, w) => ({ w, r: evaluar(d, w), a: analizar(d, w) });
+const pendientes = f => (f?.lista || []).filter(x => !x.justificada).map(x => `${x.que}: ${x.detalle}`);
+const descuentos = f => (f?.lista || []).map(x => `${x.que}: ${x.detalle}. ${x.justificada ? 'Justificada' : 'Descuenta ' + n2(x.puntos)}`);
+
+/** completo = versión del docente, con semáforos, notas y evaluaciones. La otra no lleva nada de eso. */
+function informeEstudiante(d, est, c, completo) {
+  const s = persona(d, est), x = c.r.estudiantes[est], e = d.proyectos.find(y => y.equipo === s.equipo), partes = [], w = c.w;
+  const miEq = e ? c.r.equipos[e.equipo] : null, m = miEq?.integrantes.find(y => y.est === est) || x, envios = d.semanal.filter(y => y.est === est && y.semana <= w).sort((a, b) => b.semana - a.semana);
+  const resp360 = d.eval360.some(y => y.evaluador === est), gh = d.github.filter(y => y.est === est && y.semana <= w && y.acceso), t = k => gh.reduce((a, y) => a + (y[k] || 0), 0);
+  partes.push({ t: 'Datos', datos: [['Comisión', s.comision || e?.comision || '—'], ['Equipo', e ? `${e.equipo} ${e.proyecto}`.trim() : 'Sin equipo'], ['Rol', s.rol || '—'], ['Usuario de GitHub', s.usuario || 'Falta'], ...(completo ? [['DNI', verDni(s.dni) || 'Falta'], ['Correo', s.correo || 'Falta']] : [])] });
+  if (completo) partes.push({ t: 'Situación', datos: [['Semáforo', `${x.estado}. ${x.motivo}`], ...(e ? [['Nota grupal sugerida', n2(miEq.nota)], ['Factor individual', n2(m.factor)], ['Descuento por incumplimientos', n2(m.faltas?.total || 0)], ['Nota individual sugerida', n2(m.sugerida)]] : [])] });
+  partes.push({ t: 'Aportes en GitHub', datos: gh.length ? [['Commits', x.commits], ['PR aprobados', x.pr], ['PR abiertos', t('abiertos')], ['Revisiones a compañeros', t('revisiones')], ['Días con commits', t('dias')]] : [['Aportes', 'No se pudieron leer']] });
+  partes.push({ t: 'Semana por semana', tabla: { cab: ['Semana', 'Commits', 'PR aprobados', 'Avance respondido', ...(completo ? ['Scrum Master, de 1 a 5', 'Semáforo'] : [])], filas: x.filas.map(f => [f.semana, f.acceso ? f.commits : '—', f.acceso ? f.pr : '—', sino(f.informe), ...(completo ? [f.lider === null ? '—' : n2(f.lider), f.estado] : [])]) } });
+  partes.push({ t: 'Avances semanales', lista: envios.length ? envios.slice(0, completo ? 99 : 4).map(y => `Semana ${y.semana}. Hizo: ${y.hice || '—'}. Iba a hacer: ${y.proximo || '—'}.${y.bloqueo && hayTraba(y.detalle) ? ` Traba: ${y.detalle}.` : ''}`.replace(/\.\.+/g, '.')) : ['No hay avances respondidos.'] });
+  const f = completo ? descuentos(m.faltas) : pendientes(m.faltas);
+  partes.push({ t: 'Incumplimientos', lista: f.length ? f : ['No hay.'] });
+  if (d.eval360.length) partes.push({ t: 'Evaluación 360', datos: [['Respondió', sino(resp360)], ...(completo ? [['Evaluaciones recibidas', m.evaluaciones ?? 0], ['Promedio de sus compañeros, de 1 a 5', n2(m.pares)], ['Esfuerzo que le asignan', m.esfuerzoPct === null || m.esfuerzoPct === undefined ? '—' : Math.round(m.esfuerzoPct) + ' de 100'], ['Lo que escribió', d.eval360.find(y => y.evaluador === est && y.evaluado === est)?.hecho || '—']] : [])] });
+  if (completo) { const al = d.alertas.filter(y => y.est === est).map(y => `Semana ${y.semana}: ${y.motivo}. ${y.estado}.${y.nota ? ' ' + y.nota : ''}`); if (al.length) partes.push({ t: 'Avisos del equipo', lista: al }); }
+  return { titulo: quien(s), sub: `Informe individual, hasta la semana ${w}`, partes };
+}
+
+function informeEquipo(d, eq, c, completo) {
+  const e = c.r.equipos[eq], x = c.a[eq], w = c.w, partes = [], n = k => quien(persona(d, k)) || 'Falta', sp = d.sprints.filter(y => y.equipo === eq).sort((a, b) => a.sprint - b.sprint);
+  partes.push({ t: 'Datos', datos: [['Comisión', e.comision || '—'], ['Aplicación', e.proyecto || 'Falta'], ['Resumen', e.resumen || 'Falta'], ['Scrum Master', n(e.lider)], ['Product Owner', n(e.po)], ['Integrantes', e.integrantes.map(y => n(y.est)).join('; ') || '—']] });
+  if (completo) partes.push({ t: 'Situación', datos: [['Semáforo', `${e.estado}: ${e.verdes} en verde, ${e.amarillos} en amarillo, ${e.rojos} en rojo`], ['Colaboración, de 0 a 2,5', n2(e.colaboracion)], ['Descuento por incumplimientos', n2(e.faltas.total)], ['Nota grupal sugerida', n2(e.nota)]] });
+  partes.push({ t: `Scrum: ${pc(x.scrum.puntos)} de cumplimiento`, lista: x.scrum.faltan.length ? x.scrum.faltan.map(y => 'Falta: ' + y) : ['Está al día.'] });
+  if (sp.length) partes.push({ t: 'Sprints', tabla: { cab: ['Sprint', 'Objetivo', 'Tareas', 'Incremento', 'Mejora acordada'], filas: sp.map(y => [y.sprint, y.objetivo || '—', `${y.terminadas ?? '—'} de ${y.comprometidas ?? '—'}`, y.incremento ? (y.aceptado ? 'Aceptado' : 'Sin aceptar') : '—', y.mejora || '—']) } });
+  if (x.entregas.lista.length) partes.push({ t: `Entregas: ${x.entregas.hechas} de ${x.entregas.total}`, tabla: { cab: ['Entrega', 'Semana límite', 'Estado', 'Enlace'], filas: x.entregas.lista.map(y => [y.entrega, y.semana, y.hecha ? (y.presentada > y.semana ? `Presentada en la semana ${y.presentada}` : 'Presentada') : y.vencida ? (y.enlace ? 'El enlace no se puede abrir' : 'Vencida') : 'Pendiente', y.enlace || '—']) } });
+  const avisos = [x.reparto.concentrado && 'Los commits están concentrados en una persona.', x.frenado && 'La actividad bajó mucho en las últimas dos semanas.'].filter(Boolean);
+  partes.push({ t: 'Aportes en GitHub', datos: [['Commits', e.commits], ['PR aprobados', e.pr]], lista: avisos });
+  if (completo) partes.push({ t: 'Cada integrante', tabla: { cab: ['Estudiante', 'Commits', 'PR', 'Avances', '360', 'Semáforo', 'Descuento', 'Nota sugerida'], filas: e.integrantes.map(y => [n(y.est), y.commits, y.pr, `${y.filas.filter(f => f.informe).length} de ${y.filas.length}`, d.eval360.some(z => z.evaluador === y.est) ? 'Respondió' : '—', y.estado, n2(y.faltas.total), n2(y.sugerida)]) } });
+  const f = completo ? descuentos(e.faltas) : pendientes(e.faltas);
+  partes.push({ t: 'Incumplimientos del equipo', lista: f.length ? f : ['No hay.'] });
+  return { titulo: `${e.equipo} ${e.proyecto}`.trim(), sub: `Informe grupal, hasta la semana ${w}`, partes };
+}
+
+/** Todos los equipos y estudiantes, o los de una comisión. Siempre es para docentes. */
+function informeGeneral(d, com, c) {
+  const eq = Object.values(c.r.equipos).filter(e => (!com || e.comision === com) && e.integrantes.length), m = eq.flatMap(e => e.integrantes.map(x => ({ ...x, e })));
+  return { titulo: com || 'Todas las comisiones', sub: `Informe general, hasta la semana ${c.w}`, partes: [
+    { t: 'Resumen', datos: [['Equipos', eq.length], ['Estudiantes', m.length], ['En verde', m.filter(x => x.estado === 'Verde').length], ['En amarillo', m.filter(x => x.estado === 'Amarillo').length], ['En rojo', m.filter(x => x.estado === 'Rojo').length], ['Avances de la semana', `${m.filter(x => x.filas[x.filas.length - 1]?.informe).length} de ${m.length}`]] },
+    { t: 'Equipos', tabla: { cab: ['Equipo', 'Aplicación', 'Semáforo', 'Scrum', 'Entregas', 'Vencidas', 'Commits', 'PR', 'Nota sugerida'], ir: eq.map(e => ['equipo', e.equipo]), filas: eq.map(e => { const x = c.a[e.equipo]; return [e.equipo, e.proyecto, e.estado, pc(x.scrum.puntos), `${x.entregas.hechas} de ${x.entregas.total}`, x.entregas.vencidas.length, e.commits, e.pr, n2(e.nota)]; }) } },
+    { t: 'Estudiantes', tabla: { cab: ['Estudiante', 'Equipo', 'Semáforo', 'Motivo', 'Commits', 'PR', 'Avances', 'Descuento', 'Nota sugerida'], ir: m.map(x => ['estudiante', x.est]), filas: m.map(x => [quien(persona(d, x.est)), x.e.equipo, x.estado, x.motivo, x.commits, x.pr, `${x.filas.filter(f => f.informe).length} de ${x.filas.length}`, n2(x.faltas.total), n2(x.sugerida)]) } },
+  ] };
+}
+
+/** Versión para el cuerpo de un correo. Cada fila de una tabla queda en una línea con sus títulos. */
+function aTexto(i) {
+  const l = [i.titulo, i.sub];
+  for (const p of i.partes) {
+    l.push('', p.t.toUpperCase());
+    for (const [k, v] of p.datos || []) l.push(`${k}: ${v}`);
+    for (const v of p.lista || []) l.push('- ' + v);
+    for (const f of p.tabla?.filas || []) l.push('- ' + (/^\d+$/.test(f[0]) ? p.tabla.cab[0] + ' ' : '') + f[0] + '. ' + f.slice(1).map((v, k) => `${p.tabla.cab[k + 1]}: ${v}`).join('; '));
+  }
+  return l.join('\n');
+}
+/** Separa y valida una lista de correos escrita a mano. */
+function leerCorreos(t) {
+  const l = [...new Set(String(t || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
+  return { correos: l.filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)), malos: l.filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)) };
+}
+
+return { contexto, informeEstudiante, informeEquipo, informeGeneral, aTexto, leerCorreos };
+})();
+
 const { HOJAS, ETIQUETAS, DESCUENTOS, LUNES, UNIFICADA, desdeTablas, aTablas, diferencias, claveFila, limpiarDni } = M['tablas.js'];
 const { calcular, PARAMETROS, SEMANAS } = M['motor.js'];
+const { contexto, informeEstudiante, informeEquipo, informeGeneral, aTexto, leerCorreos } = M['informe.js'];
 const { analizar, hayTraba, datosInforme, armarCorreo, INSTRUCCIONES, ESQUEMA, ENTREGAS, SPRINTS, MINIMO, PROPIAS, evaluar, faltas, datosFaltantes, sprintDe } = M['scrum.js'];
 const { leerUnificada, combinar } = M['unificada.js'];
 const { limpiarRepo } = M['github.js'];
@@ -730,7 +805,7 @@ function web_() { try { const u = ScriptApp.getService().getUrl() || ''; return 
 function panelLeer() {
   exigirDocente_();
   preparar_();
-  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), materia: materia_(), web: web_(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_() };
+  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), materia: materia_(), web: web_(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_(), lista360: propiedades_().getProperty('LISTA_360') === 'si' };
 }
 function panelGuardar(cambios) {
   exigirDocente_();
@@ -1077,6 +1152,41 @@ function menuFormularios() {
   crearFormularios_(d);
   avisar_('Listos. Cada estudiante recibe en su informe un enlace personal con su nombre ya puesto.\n\n' + enlaces_().map(x => x[0] + ': ' + x[1]).join('\n'));
 }
+function panelCrearFormularios() {
+  exigirDocente_(); preparar_();
+  const d = datos_();
+  if (!d.estudiantes.length) throw new Error('Primero cargá la lista del curso');
+  crearFormularios_(d);
+  return { total: enlaces_().length };
+}
+function panelCrear360() {
+  exigirDocente_();
+  const r = seguir360();
+  if (!r.equipos) throw new Error('Todavía no hay equipos cargados');
+  return { equipos: r.equipos, listos: r.listos };
+}
+/** Manda el enlace de la 360 a quienes todavía no la respondieron. Si no alcanza el cupo, la próxima vez sigue con los que faltan. */
+function panelPedir360() {
+  exigirDocente_();
+  return conTurno_(() => {
+    const p = propiedades_(), d = datos_(), enlaces = precargador_(d);
+    if (p.getProperty('LISTA_360') !== 'si') throw new Error('Primero creá la evaluación 360');
+    let ya = JSON.parse(p.getProperty('PEDIDOS_360') || '[]');
+    const faltan = d.estudiantes.filter(s => s.equipo && s.rol !== 'Baja' && s.correo && !d.eval360.some(x => x.evaluador === s.est) && d.estudiantes.filter(y => y.equipo === s.equipo && y.rol !== 'Baja').length > 1);
+    let turno = faltan.filter(s => ya.indexOf(s.est) < 0);
+    if (!turno.length) { ya = []; turno = faltan; }
+    let cupo = MailApp.getRemainingDailyQuota() - RESERVA_CORREOS, n = 0;
+    for (const s of turno) {
+      if (cupo <= 0) break;
+      const u = (enlaces(s).find(x => x[0] === FORMS.FORM_360) || [])[1];
+      if (!u) continue;
+      ya.push(s.est); p.setProperty('PEDIDOS_360', JSON.stringify(ya));
+      MailApp.sendEmail({ to: s.correo, subject: conMateria_('Falta tu evaluación 360'), name: 'Equipo docente', replyTo: Session.getEffectiveUser().getEmail(), body: 'Hola, ' + (s.nombre || s.est) + ':\n\nTodavía no respondiste la evaluación 360 de tu equipo. Es individual y confidencial: solo la ve el docente.\n\n' + u + '\n\nSi ya la respondiste, no hace falta que hagas nada.' });
+      cupo--; n++;
+    }
+    return { enviados: n, faltan: turno.length - n };
+  });
+}
 /** Resume listas y equipos: si cambia, hay que actualizar los formularios. */
 function firma_(d) {
   const t = JSON.stringify([d.estudiantes.map(s => [etiqueta_(s), s.equipo, s.rol === 'Baja']), d.proyectos.map(e => [etiquetaEquipo_(e), e.lider]), d.entregas]);
@@ -1380,6 +1490,80 @@ function hojaInformes_() {
 const filasInformes_ = () => { const h = hojaInformes_(), n = h.getLastRow() - 1; return n > 0 ? h.getRange(2, 1, n, COL_INFORMES.length).getValues() : []; };
 const activos_ = () => propiedades_().getProperty('ENVIOS') === 'si';
 
+/** Qué sale solo: informe individual, informe grupal, copia general a una lista, y cada cuántas semanas. */
+function config_() {
+  const c = JSON.parse(propiedades_().getProperty('CONFIG_INFORMES') || '{}');
+  return { individual: c.individual !== false, grupal: !!c.grupal, cada: c.cada === 2 ? 2 : 1, lista: c.lista || [] };
+}
+function correosDocentes_(d, texto) {
+  const x = leerCorreos(texto);
+  if (x.malos.length) throw new Error('Revisá este correo: ' + x.malos[0]);
+  if (x.correos.length > 20) throw new Error('La lista puede tener hasta 20 correos');
+  const alumno = d.estudiantes.find(s => s.correo && x.correos.indexOf(s.correo.toLowerCase()) >= 0);
+  if (alumno) throw new Error(alumno.correo + ' es de un estudiante. El informe completo tiene notas y datos de otras personas');
+  return x.correos;
+}
+function panelConfigurar(c) {
+  exigirDocente_();
+  propiedades_().setProperty('CONFIG_INFORMES', JSON.stringify({ individual: !!c.individual, grupal: !!c.grupal, cada: Number(c.cada) === 2 ? 2 : 1, lista: correosDocentes_(datos_(), c.lista) }));
+  return true;
+}
+function anotar_(filas) {
+  if (!filas.length) return;
+  const h = hojaInformes_(), n = h.getLastRow() + 1;
+  if (h.getMaxRows() < n + filas.length) h.insertRowsAfter(h.getMaxRows(), filas.length + 1);
+  h.getRange(n, 1, filas.length, COL_INFORMES.length).setValues(filas.map(f => f.map(celda_)));
+}
+const deEquipo_ = (d, e) => d.estudiantes.filter(s => s.equipo === e && s.rol !== 'Baja' && s.correo).map(s => s.correo);
+const PIE = '\n\nSi algo no coincide con lo que hiciste, respondé este correo.';
+
+/**
+ * Envío manual. o = { tipo: 'individual' | 'grupal' | 'general', ids, com, semana, destino: 'estudiantes' | 'lista' | 'yo', correos, completo, mensaje }
+ * A estudiantes nunca les llega la versión completa.
+ */
+function panelEnviar(o) {
+  exigirDocente_();
+  return conTurno_(() => {
+    const d = datos_(), w = Number(o.semana), c = contexto(d, w), yo = Session.getEffectiveUser().getEmail(), nota = String(o.mensaje || '').trim(), previo = nota ? nota + '\n\n' : '', ids = (o.ids || []).filter(x => (o.tipo === 'grupal' ? c.r.equipos[x] : c.r.estudiantes[x]));
+    const uno = (id, completo) => (o.tipo === 'grupal' ? informeEquipo(d, id, c, completo) : informeEstudiante(d, id, c, completo));
+    let cupo = MailApp.getRemainingDailyQuota() - RESERVA_CORREOS;
+    if (o.destino !== 'estudiantes') {
+      const a = o.destino === 'yo' ? [yo] : o.completo ? correosDocentes_(d, o.correos) : leerCorreos(o.correos).correos;
+      if (!a.length) throw new Error('Escribí al menos un correo');
+      if (cupo < a.length) throw new Error('Hoy no queda cupo de correos. Probá mañana');
+      const inf = o.tipo === 'general' ? [informeGeneral(d, o.com, c)] : ids.map(x => uno(x, !!o.completo));
+      if (!inf.length) throw new Error('No hay informes para enviar');
+      const asunto = conMateria_((inf.length === 1 ? inf[0].titulo : inf.length + ' informes') + ', semana ' + w), texto = previo + inf.map(aTexto).join('\n\n' + '='.repeat(40) + '\n\n');
+      // El límite de Google para un correo es de 200 KB
+      if (Utilities.newBlob(texto).getBytes().length > 180000) throw new Error('Son demasiados informes para un solo correo. Elegí una comisión o un equipo');
+      MailApp.sendEmail({ to: a.join(','), subject: asunto, body: texto, name: 'Equipo docente', replyTo: yo });
+      anotar_([[w, o.destino === 'yo' ? 'Docente' : 'Lista', asunto, 'A: ' + a.join(', ') + '. ' + inf.map(x => x.titulo).join('; ').slice(0, 2000), 'Manual', 'Enviado', new Date()]]);
+      return { enviados: a.length, enCola: 0, sinCorreo: 0 };
+    }
+    const filas = []; let enviados = 0, enCola = 0, sinCorreo = 0;
+    for (const id of ids) {
+      const s = d.estudiantes.find(x => x.est === id), a = o.tipo === 'grupal' ? deEquipo_(d, id) : s && s.correo ? [s.correo] : [], i = uno(id, false), asunto = conMateria_(i.sub + ' · ' + i.titulo), texto = previo + aTexto(i) + PIE;
+      let estado = 'Sin correo';
+      if (!a.length) sinCorreo++;
+      else if (cupo < a.length) { estado = 'Pendiente'; enCola++; }
+      else { try { mandar_(a, asunto, texto, yo); cupo -= a.length; enviados += a.length; estado = 'Enviado'; } catch (e) { estado = 'Error al enviar'; } }
+      filas.push([w, id, asunto, texto, 'Manual', estado, new Date()]);
+    }
+    anotar_(filas);
+    if (enCola) { quitarActivador_('seguirCola'); ScriptApp.newTrigger('seguirCola').timeBased().after(12 * 36e5).create(); }
+    return { enviados: enviados, enCola: enCola, sinCorreo: sinCorreo };
+  });
+}
+/** Un correo por persona: nadie ve las direcciones de los demás. */
+function mandar_(a, asunto, texto, yo) {
+  a.forEach(x => MailApp.sendEmail({ to: x, subject: asunto, body: texto, replyTo: yo, name: 'Equipo docente' }));
+}
+function seguirCola() {
+  quitarActivador_('seguirCola');
+  enviarCola_();
+  if (filasInformes_().some(f => f[5] === 'Pendiente' && f[4] === 'Manual')) ScriptApp.newTrigger('seguirCola').timeBased().after(12 * 36e5).create();
+}
+
 /** Comprueba que cada enlace entregado se pueda abrir sin iniciar sesión. */
 function controlarEnlaces_(d) {
   d.proyectos.forEach(e => d.entregas.forEach(x => {
@@ -1420,12 +1604,12 @@ function pedirTextos_(lista) {
   return r.map(x => (x.error ? null : x));
 }
 
-function iniciarInformes_(semana) {
+function iniciarInformes_(semana, toca) {
   const d = datos_();
   if (semana < 1) throw new Error('Todavía no empezó el curso');
   conTurno_(() => { const antes = aTablas(d); controlarEnlaces_(d); aplicar_(diferencias(antes, aTablas(d))); resultados_(); });
   quitarPruebas_(semana);
-  propiedades_().setProperties({ SEMANA_INFORMES: String(semana), COLA_INFORMES: JSON.stringify(d.proyectos.map(e => e.equipo)) });
+  propiedades_().setProperties({ SEMANA_INFORMES: String(semana), COLA_INFORMES: JSON.stringify(toca === false ? [] : d.proyectos.map(e => e.equipo)) });
   return seguirInformes();
 }
 /** Los informes de prueba se pueden volver a generar. Los enviados o pendientes no se tocan. */
@@ -1438,51 +1622,64 @@ function quitarPruebas_(w) {
 function generarInformes() {
   quitarActivador_('generarInformes');
   const w = Number(propiedades_().getProperty('SEMANA_INFORMES'));
-  if (w) iniciarInformes_(w);
+  if (w) iniciarInformes_(w, config_().cada === 1 || (w - datos_().param.ini) % 2 === 1); // cada dos semanas: al cerrar el sprint
 }
 function seguirInformes() {
   quitarActivador_('seguirInformes');
   const p = propiedades_(), cola = JSON.parse(p.getProperty('COLA_INFORMES') || '[]'), w = Number(p.getProperty('SEMANA_INFORMES')), inicio = Date.now(), d = datos_(), r = calcular(d, w), a = analizar(d, w), enlaces = precargador_(d), materia = materia_(), pend = d.param.pz ? faltas(d, w) : null;
-  const hechos = {}; filasInformes_().forEach(f => { hechos[f[0] + '|' + f[1]] = true; });
+  const hechos = {}; filasInformes_().forEach(f => { if (f[4] !== 'Manual') hechos[f[0] + '|' + f[1]] = true; });
+  const cfg = config_(), c = contexto(d, w);
   let nuevos = 0;
+  const conInformes = cola.length > 0;
   while (cola.length && Date.now() - inicio < LIMITE_MS - 60000) {
-    const tanda = cola.splice(0, 5).filter(e => r.equipos[e] && r.equipos[e].integrantes.length), datos = tanda.map(e => datosInforme(d, r, a, e, w)), textos = pedirTextos_(datos), filas = [];
-    tanda.forEach((e, i) => r.equipos[e].integrantes.forEach(m => {
+    const tanda = cola.splice(0, 5).filter(e => r.equipos[e] && r.equipos[e].integrantes.length), datos = tanda.map(e => datosInforme(d, r, a, e, w)), textos = cfg.individual ? pedirTextos_(datos) : [], filas = [];
+    if (cfg.grupal) tanda.forEach(e => {
+      if (hechos[w + '|' + e]) return;
+      const i = informeEquipo(d, e, c, false), hay = deEquipo_(d, e).length;
+      filas.push([w, e, conMateria_(i.sub + ' · ' + i.titulo), aTexto(i) + PIE, 'Datos', !hay ? 'Sin correo' : activos_() ? 'Pendiente' : 'Prueba', new Date()]);
+    });
+    if (cfg.individual) tanda.forEach((e, i) => r.equipos[e].integrantes.forEach(m => {
       if (hechos[w + '|' + m.est]) return; // nunca se envía dos veces el mismo informe
       const s = d.estudiantes.find(x => x.est === m.est), c = armarCorreo(d, datos[i], m.est, textos[i], enlaces(s), pend && { propias: pend.personas[m.est], equipo: pend.equipos[e] });
       filas.push([w, m.est, 'Informe de la semana ' + w + ' · ' + (r.equipos[e].proyecto || e) + (materia ? ' · ' + materia : ''), c.texto, c.origen, !s.correo ? 'Sin correo' : activos_() ? 'Pendiente' : 'Prueba', new Date()]);
     }));
-    if (filas.length) { const h = hojaInformes_(), n = h.getLastRow() + 1; if (h.getMaxRows() < n + filas.length) h.insertRowsAfter(h.getMaxRows(), filas.length + 1); h.getRange(n, 1, filas.length, COL_INFORMES.length).setValues(filas.map(f => f.map(celda_))); nuevos += filas.length; }
+    anotar_(filas); nuevos += filas.length;
     p.setProperty('COLA_INFORMES', JSON.stringify(cola));
   }
   if (cola.length) { ScriptApp.newTrigger('seguirInformes').timeBased().after(60000).create(); return { nuevos: nuevos, faltan: cola.length }; }
   p.deleteProperty('COLA_INFORMES');
   resumenDocente_(d, r, a, w);
   if (p.getProperty('VISTA')) actualizarVista_(d, a);
+  if (cfg.lista.length && activos_() && !hechos[w + '|Lista'] && conInformes && MailApp.getRemainingDailyQuota() > cfg.lista.length) {
+    const i = informeGeneral(d, '', c), asunto = conMateria_('Informe general de la semana ' + w);
+    anotar_([[w, 'Lista', asunto, 'A: ' + cfg.lista.join(', '), 'Datos', 'Enviado', new Date()]]);
+    MailApp.sendEmail({ to: cfg.lista.join(','), subject: asunto, body: aTexto(i), name: 'Equipo docente', replyTo: Session.getEffectiveUser().getEmail() });
+  }
   enviarCola_();
   return { nuevos: nuevos, faltan: 0 };
 }
 
 /** Google limita los correos por día: envía lo que puede y sigue al día siguiente. */
-function enviarCola_() { return activos_() ? conTurno_(enviarAhora_) : 0; }
+function enviarCola_() { return conTurno_(enviarAhora_); }
 function enviarAhora_() {
-  const h = hojaInformes_(), d = datos_(), yo = Session.getEffectiveUser().getEmail(), actual = Math.max.apply(null, [0].concat(filasInformes_().map(f => Number(f[0]))));
+  const h = hojaInformes_(), d = datos_(), yo = Session.getEffectiveUser().getEmail(), actual = Math.max.apply(null, [0].concat(filasInformes_().filter(f => f[4] !== 'Manual').map(f => Number(f[0])))), envia = activos_();
   let cupo = MailApp.getRemainingDailyQuota() - RESERVA_CORREOS, n = 0;
   filasInformes_().forEach((f, i) => {
-    if (f[5] !== 'Pendiente') return;
-    const celda = h.getRange(i + 2, 6), s = d.estudiantes.find(x => x.est === f[1]);
-    if (Number(f[0]) < actual) { celda.setValue('Reemplazado'); return; } // un informe viejo ya no sirve
-    if (cupo <= 0) return;
-    if (!s || !s.correo) { celda.setValue('Sin correo'); return; }
+    const manual = f[4] === 'Manual';
+    if (f[5] !== 'Pendiente' || !(envia || manual)) return;
+    const celda = h.getRange(i + 2, 6), s = d.estudiantes.find(x => x.est === f[1]), a = s ? (s.correo ? [s.correo] : []) : deEquipo_(d, f[1]);
+    if (!manual && Number(f[0]) < actual) { celda.setValue('Reemplazado'); return; } // un informe viejo ya no sirve
+    if (cupo < Math.max(1, a.length)) return;
+    if (!a.length) { celda.setValue('Sin correo'); return; }
     celda.setValue('Enviado'); // se marca antes: ante un corte, es preferible no enviar que repetir
     SpreadsheetApp.flush();
-    try { MailApp.sendEmail({ to: s.correo, subject: String(f[2]).trim(), body: String(f[3]).trim(), replyTo: yo, name: 'Equipo docente' }); cupo--; n++; } catch (e) { celda.setValue('Error al enviar'); }
+    try { mandar_(a, String(f[2]).trim(), String(f[3]).trim(), yo); cupo -= a.length; n++; } catch (e) { celda.setValue('Error al enviar'); }
   });
   return n;
 }
 
 function resumenDocente_(d, r, a, w) {
-  const quien = c => { const s = d.estudiantes.find(x => x.est === c); return [s.apellido, s.nombre].filter(String).join(', ') || c; }, l = [], filas = filasInformes_().filter(f => Number(f[0]) === w), eq = Object.values(r.equipos).filter(e => e.integrantes.length);
+  const quien = c => { const s = d.estudiantes.find(x => x.est === c); return [s.apellido, s.nombre].filter(String).join(', ') || c; }, l = [], filas = filasInformes_().filter(f => Number(f[0]) === w && f[4] !== 'Manual'), eq = Object.values(r.equipos).filter(e => e.integrantes.length);
   const seccion = (t, x) => { if (x.length) l.push('', t.toUpperCase(), ...x.map(y => '- ' + y)); };
   l.push('Resumen de la semana ' + w + '.', 'Avances recibidos: ' + d.semanal.filter(x => x.semana === w).length + ' de ' + eq.reduce((n, e) => n + e.integrantes.length, 0) + '.');
   seccion('Avisos de los equipos sin cerrar', d.alertas.filter(x => x.estado === 'Pendiente' || x.estado === 'En seguimiento').map(x => quien(x.est) + ' (' + x.equipo + '), semana ' + x.semana + ': ' + x.motivo.toLowerCase() + '. ' + x.estado));
@@ -1506,7 +1703,7 @@ function resumenDocente_(d, r, a, w) {
 function estadoInformes_() {
   const f = filasInformes_(), w = Math.max.apply(null, [0].concat(f.map(x => Number(x[0])))), n = {};
   f.filter(x => Number(x[0]) === w).forEach(x => { n[x[5]] = (n[x[5]] || 0) + 1; });
-  return { activos: activos_(), semana: w, cuenta: n, claude: !!propiedades_().getProperty('CLAUDE_KEY'), error: propiedades_().getProperty('ERROR_CLAUDE') || '', lista: f.filter(x => Number(x[0]) === w).map(x => ({ est: x[1], texto: String(x[3]).trim(), origen: x[4], estado: x[5] })) };
+  return { config: config_(), cupo: Math.max(0, MailApp.getRemainingDailyQuota() - RESERVA_CORREOS), yo: Session.getEffectiveUser().getEmail(), activos: activos_(), semana: w, cuenta: n, claude: !!propiedades_().getProperty('CLAUDE_KEY'), error: propiedades_().getProperty('ERROR_CLAUDE') || '', lista: f.filter(x => Number(x[0]) === w).map(x => ({ est: x[1], texto: String(x[3]).trim(), origen: x[4], estado: x[5] })) };
 }
 function panelActivar(si) { exigirDocente_(); propiedades_().setProperty('ENVIOS', si ? 'si' : 'no'); return true; }
 function panelInformes(semana) { exigirDocente_(); return iniciarInformes_(Number(semana)); }

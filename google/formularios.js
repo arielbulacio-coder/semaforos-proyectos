@@ -21,6 +21,41 @@ function menuFormularios() {
   crearFormularios_(d);
   avisar_('Listos. Cada estudiante recibe en su informe un enlace personal con su nombre ya puesto.\n\n' + enlaces_().map(x => x[0] + ': ' + x[1]).join('\n'));
 }
+function panelCrearFormularios() {
+  exigirDocente_(); preparar_();
+  const d = datos_();
+  if (!d.estudiantes.length) throw new Error('Primero cargá la lista del curso');
+  crearFormularios_(d);
+  return { total: enlaces_().length };
+}
+function panelCrear360() {
+  exigirDocente_();
+  const r = seguir360();
+  if (!r.equipos) throw new Error('Todavía no hay equipos cargados');
+  return { equipos: r.equipos, listos: r.listos };
+}
+/** Manda el enlace de la 360 a quienes todavía no la respondieron. Si no alcanza el cupo, la próxima vez sigue con los que faltan. */
+function panelPedir360() {
+  exigirDocente_();
+  return conTurno_(() => {
+    const p = propiedades_(), d = datos_(), enlaces = precargador_(d);
+    if (p.getProperty('LISTA_360') !== 'si') throw new Error('Primero creá la evaluación 360');
+    let ya = JSON.parse(p.getProperty('PEDIDOS_360') || '[]');
+    const faltan = d.estudiantes.filter(s => s.equipo && s.rol !== 'Baja' && s.correo && !d.eval360.some(x => x.evaluador === s.est) && d.estudiantes.filter(y => y.equipo === s.equipo && y.rol !== 'Baja').length > 1);
+    let turno = faltan.filter(s => ya.indexOf(s.est) < 0);
+    if (!turno.length) { ya = []; turno = faltan; }
+    let cupo = MailApp.getRemainingDailyQuota() - RESERVA_CORREOS, n = 0;
+    for (const s of turno) {
+      if (cupo <= 0) break;
+      const u = (enlaces(s).find(x => x[0] === FORMS.FORM_360) || [])[1];
+      if (!u) continue;
+      ya.push(s.est); p.setProperty('PEDIDOS_360', JSON.stringify(ya));
+      MailApp.sendEmail({ to: s.correo, subject: conMateria_('Falta tu evaluación 360'), name: 'Equipo docente', replyTo: Session.getEffectiveUser().getEmail(), body: 'Hola, ' + (s.nombre || s.est) + ':\n\nTodavía no respondiste la evaluación 360 de tu equipo. Es individual y confidencial: solo la ve el docente.\n\n' + u + '\n\nSi ya la respondiste, no hace falta que hagas nada.' });
+      cupo--; n++;
+    }
+    return { enviados: n, faltan: turno.length - n };
+  });
+}
 /** Resume listas y equipos: si cambia, hay que actualizar los formularios. */
 function firma_(d) {
   const t = JSON.stringify([d.estudiantes.map(s => [etiqueta_(s), s.equipo, s.rol === 'Baja']), d.proyectos.map(e => [etiquetaEquipo_(e), e.lider]), d.entregas]);

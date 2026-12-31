@@ -10,6 +10,7 @@
  * ========================================================================== */
 const { HOJAS, ETIQUETAS, DESCUENTOS, LUNES, UNIFICADA, desdeTablas, aTablas, diferencias, claveFila, limpiarDni } = M['tablas.js'];
 const { calcular, PARAMETROS, SEMANAS } = M['motor.js'];
+const { contexto, informeEstudiante, informeEquipo, informeGeneral, aTexto, leerCorreos } = M['informe.js'];
 const { analizar, hayTraba, datosInforme, armarCorreo, INSTRUCCIONES, ESQUEMA, ENTREGAS, SPRINTS, MINIMO, PROPIAS, evaluar, faltas, datosFaltantes, sprintDe } = M['scrum.js'];
 const { leerUnificada, combinar } = M['unificada.js'];
 const { limpiarRepo } = M['github.js'];
@@ -55,7 +56,7 @@ function web_() { try { const u = ScriptApp.getService().getUrl() || ''; return 
 function panelLeer() {
   exigirDocente_();
   preparar_();
-  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), materia: materia_(), web: web_(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_() };
+  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), materia: materia_(), web: web_(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_(), lista360: propiedades_().getProperty('LISTA_360') === 'si' };
 }
 function panelGuardar(cambios) {
   exigirDocente_();

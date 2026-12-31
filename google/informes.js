@@ -22,6 +22,80 @@ function hojaInformes_() {
 const filasInformes_ = () => { const h = hojaInformes_(), n = h.getLastRow() - 1; return n > 0 ? h.getRange(2, 1, n, COL_INFORMES.length).getValues() : []; };
 const activos_ = () => propiedades_().getProperty('ENVIOS') === 'si';
 
+/** Qué sale solo: informe individual, informe grupal, copia general a una lista, y cada cuántas semanas. */
+function config_() {
+  const c = JSON.parse(propiedades_().getProperty('CONFIG_INFORMES') || '{}');
+  return { individual: c.individual !== false, grupal: !!c.grupal, cada: c.cada === 2 ? 2 : 1, lista: c.lista || [] };
+}
+function correosDocentes_(d, texto) {
+  const x = leerCorreos(texto);
+  if (x.malos.length) throw new Error('Revisá este correo: ' + x.malos[0]);
+  if (x.correos.length > 20) throw new Error('La lista puede tener hasta 20 correos');
+  const alumno = d.estudiantes.find(s => s.correo && x.correos.indexOf(s.correo.toLowerCase()) >= 0);
+  if (alumno) throw new Error(alumno.correo + ' es de un estudiante. El informe completo tiene notas y datos de otras personas');
+  return x.correos;
+}
+function panelConfigurar(c) {
+  exigirDocente_();
+  propiedades_().setProperty('CONFIG_INFORMES', JSON.stringify({ individual: !!c.individual, grupal: !!c.grupal, cada: Number(c.cada) === 2 ? 2 : 1, lista: correosDocentes_(datos_(), c.lista) }));
+  return true;
+}
+function anotar_(filas) {
+  if (!filas.length) return;
+  const h = hojaInformes_(), n = h.getLastRow() + 1;
+  if (h.getMaxRows() < n + filas.length) h.insertRowsAfter(h.getMaxRows(), filas.length + 1);
+  h.getRange(n, 1, filas.length, COL_INFORMES.length).setValues(filas.map(f => f.map(celda_)));
+}
+const deEquipo_ = (d, e) => d.estudiantes.filter(s => s.equipo === e && s.rol !== 'Baja' && s.correo).map(s => s.correo);
+const PIE = '\n\nSi algo no coincide con lo que hiciste, respondé este correo.';
+
+/**
+ * Envío manual. o = { tipo: 'individual' | 'grupal' | 'general', ids, com, semana, destino: 'estudiantes' | 'lista' | 'yo', correos, completo, mensaje }
+ * A estudiantes nunca les llega la versión completa.
+ */
+function panelEnviar(o) {
+  exigirDocente_();
+  return conTurno_(() => {
+    const d = datos_(), w = Number(o.semana), c = contexto(d, w), yo = Session.getEffectiveUser().getEmail(), nota = String(o.mensaje || '').trim(), previo = nota ? nota + '\n\n' : '', ids = (o.ids || []).filter(x => (o.tipo === 'grupal' ? c.r.equipos[x] : c.r.estudiantes[x]));
+    const uno = (id, completo) => (o.tipo === 'grupal' ? informeEquipo(d, id, c, completo) : informeEstudiante(d, id, c, completo));
+    let cupo = MailApp.getRemainingDailyQuota() - RESERVA_CORREOS;
+    if (o.destino !== 'estudiantes') {
+      const a = o.destino === 'yo' ? [yo] : o.completo ? correosDocentes_(d, o.correos) : leerCorreos(o.correos).correos;
+      if (!a.length) throw new Error('Escribí al menos un correo');
+      if (cupo < a.length) throw new Error('Hoy no queda cupo de correos. Probá mañana');
+      const inf = o.tipo === 'general' ? [informeGeneral(d, o.com, c)] : ids.map(x => uno(x, !!o.completo));
+      if (!inf.length) throw new Error('No hay informes para enviar');
+      const asunto = conMateria_((inf.length === 1 ? inf[0].titulo : inf.length + ' informes') + ', semana ' + w), texto = previo + inf.map(aTexto).join('\n\n' + '='.repeat(40) + '\n\n');
+      // El límite de Google para un correo es de 200 KB
+      if (Utilities.newBlob(texto).getBytes().length > 180000) throw new Error('Son demasiados informes para un solo correo. Elegí una comisión o un equipo');
+      MailApp.sendEmail({ to: a.join(','), subject: asunto, body: texto, name: 'Equipo docente', replyTo: yo });
+      anotar_([[w, o.destino === 'yo' ? 'Docente' : 'Lista', asunto, 'A: ' + a.join(', ') + '. ' + inf.map(x => x.titulo).join('; ').slice(0, 2000), 'Manual', 'Enviado', new Date()]]);
+      return { enviados: a.length, enCola: 0, sinCorreo: 0 };
+    }
+    const filas = []; let enviados = 0, enCola = 0, sinCorreo = 0;
+    for (const id of ids) {
+      const s = d.estudiantes.find(x => x.est === id), a = o.tipo === 'grupal' ? deEquipo_(d, id) : s && s.correo ? [s.correo] : [], i = uno(id, false), asunto = conMateria_(i.sub + ' · ' + i.titulo), texto = previo + aTexto(i) + PIE;
+      let estado = 'Sin correo';
+      if (!a.length) sinCorreo++;
+      else if (cupo < a.length) { estado = 'Pendiente'; enCola++; }
+      else { try { mandar_(a, asunto, texto, yo); cupo -= a.length; enviados += a.length; estado = 'Enviado'; } catch (e) { estado = 'Error al enviar'; } }
+      filas.push([w, id, asunto, texto, 'Manual', estado, new Date()]);
+    }
+    anotar_(filas);
+    if (enCola) { quitarActivador_('seguirCola'); ScriptApp.newTrigger('seguirCola').timeBased().after(12 * 36e5).create(); }
+    return { enviados: enviados, enCola: enCola, sinCorreo: sinCorreo };
+  });
+}
+/** Un correo por persona: nadie ve las direcciones de los demás. */
+function mandar_(a, asunto, texto, yo) {
+  a.forEach(x => MailApp.sendEmail({ to: x, subject: asunto, body: texto, replyTo: yo, name: 'Equipo docente' }));
+}
+function seguirCola() {
+  quitarActivador_('seguirCola');
+  enviarCola_();
+  if (filasInformes_().some(f => f[5] === 'Pendiente' && f[4] === 'Manual')) ScriptApp.newTrigger('seguirCola').timeBased().after(12 * 36e5).create();
+}
+
 /** Comprueba que cada enlace entregado se pueda abrir sin iniciar sesión. */
 function controlarEnlaces_(d) {
   d.proyectos.forEach(e => d.entregas.forEach(x => {
@@ -62,12 +136,12 @@ function pedirTextos_(lista) {
   return r.map(x => (x.error ? null : x));
 }
 
-function iniciarInformes_(semana) {
+function iniciarInformes_(semana, toca) {
   const d = datos_();
   if (semana < 1) throw new Error('Todavía no empezó el curso');
   conTurno_(() => { const antes = aTablas(d); controlarEnlaces_(d); aplicar_(diferencias(antes, aTablas(d))); resultados_(); });
   quitarPruebas_(semana);
-  propiedades_().setProperties({ SEMANA_INFORMES: String(semana), COLA_INFORMES: JSON.stringify(d.proyectos.map(e => e.equipo)) });
+  propiedades_().setProperties({ SEMANA_INFORMES: String(semana), COLA_INFORMES: JSON.stringify(toca === false ? [] : d.proyectos.map(e => e.equipo)) });
   return seguirInformes();
 }
 /** Los informes de prueba se pueden volver a generar. Los enviados o pendientes no se tocan. */
@@ -80,51 +154,64 @@ function quitarPruebas_(w) {
 function generarInformes() {
   quitarActivador_('generarInformes');
   const w = Number(propiedades_().getProperty('SEMANA_INFORMES'));
-  if (w) iniciarInformes_(w);
+  if (w) iniciarInformes_(w, config_().cada === 1 || (w - datos_().param.ini) % 2 === 1); // cada dos semanas: al cerrar el sprint
 }
 function seguirInformes() {
   quitarActivador_('seguirInformes');
   const p = propiedades_(), cola = JSON.parse(p.getProperty('COLA_INFORMES') || '[]'), w = Number(p.getProperty('SEMANA_INFORMES')), inicio = Date.now(), d = datos_(), r = calcular(d, w), a = analizar(d, w), enlaces = precargador_(d), materia = materia_(), pend = d.param.pz ? faltas(d, w) : null;
-  const hechos = {}; filasInformes_().forEach(f => { hechos[f[0] + '|' + f[1]] = true; });
+  const hechos = {}; filasInformes_().forEach(f => { if (f[4] !== 'Manual') hechos[f[0] + '|' + f[1]] = true; });
+  const cfg = config_(), c = contexto(d, w);
   let nuevos = 0;
+  const conInformes = cola.length > 0;
   while (cola.length && Date.now() - inicio < LIMITE_MS - 60000) {
-    const tanda = cola.splice(0, 5).filter(e => r.equipos[e] && r.equipos[e].integrantes.length), datos = tanda.map(e => datosInforme(d, r, a, e, w)), textos = pedirTextos_(datos), filas = [];
-    tanda.forEach((e, i) => r.equipos[e].integrantes.forEach(m => {
+    const tanda = cola.splice(0, 5).filter(e => r.equipos[e] && r.equipos[e].integrantes.length), datos = tanda.map(e => datosInforme(d, r, a, e, w)), textos = cfg.individual ? pedirTextos_(datos) : [], filas = [];
+    if (cfg.grupal) tanda.forEach(e => {
+      if (hechos[w + '|' + e]) return;
+      const i = informeEquipo(d, e, c, false), hay = deEquipo_(d, e).length;
+      filas.push([w, e, conMateria_(i.sub + ' · ' + i.titulo), aTexto(i) + PIE, 'Datos', !hay ? 'Sin correo' : activos_() ? 'Pendiente' : 'Prueba', new Date()]);
+    });
+    if (cfg.individual) tanda.forEach((e, i) => r.equipos[e].integrantes.forEach(m => {
       if (hechos[w + '|' + m.est]) return; // nunca se envía dos veces el mismo informe
       const s = d.estudiantes.find(x => x.est === m.est), c = armarCorreo(d, datos[i], m.est, textos[i], enlaces(s), pend && { propias: pend.personas[m.est], equipo: pend.equipos[e] });
       filas.push([w, m.est, 'Informe de la semana ' + w + ' · ' + (r.equipos[e].proyecto || e) + (materia ? ' · ' + materia : ''), c.texto, c.origen, !s.correo ? 'Sin correo' : activos_() ? 'Pendiente' : 'Prueba', new Date()]);
     }));
-    if (filas.length) { const h = hojaInformes_(), n = h.getLastRow() + 1; if (h.getMaxRows() < n + filas.length) h.insertRowsAfter(h.getMaxRows(), filas.length + 1); h.getRange(n, 1, filas.length, COL_INFORMES.length).setValues(filas.map(f => f.map(celda_))); nuevos += filas.length; }
+    anotar_(filas); nuevos += filas.length;
     p.setProperty('COLA_INFORMES', JSON.stringify(cola));
   }
   if (cola.length) { ScriptApp.newTrigger('seguirInformes').timeBased().after(60000).create(); return { nuevos: nuevos, faltan: cola.length }; }
   p.deleteProperty('COLA_INFORMES');
   resumenDocente_(d, r, a, w);
   if (p.getProperty('VISTA')) actualizarVista_(d, a);
+  if (cfg.lista.length && activos_() && !hechos[w + '|Lista'] && conInformes && MailApp.getRemainingDailyQuota() > cfg.lista.length) {
+    const i = informeGeneral(d, '', c), asunto = conMateria_('Informe general de la semana ' + w);
+    anotar_([[w, 'Lista', asunto, 'A: ' + cfg.lista.join(', '), 'Datos', 'Enviado', new Date()]]);
+    MailApp.sendEmail({ to: cfg.lista.join(','), subject: asunto, body: aTexto(i), name: 'Equipo docente', replyTo: Session.getEffectiveUser().getEmail() });
+  }
   enviarCola_();
   return { nuevos: nuevos, faltan: 0 };
 }
 
 /** Google limita los correos por día: envía lo que puede y sigue al día siguiente. */
-function enviarCola_() { return activos_() ? conTurno_(enviarAhora_) : 0; }
+function enviarCola_() { return conTurno_(enviarAhora_); }
 function enviarAhora_() {
-  const h = hojaInformes_(), d = datos_(), yo = Session.getEffectiveUser().getEmail(), actual = Math.max.apply(null, [0].concat(filasInformes_().map(f => Number(f[0]))));
+  const h = hojaInformes_(), d = datos_(), yo = Session.getEffectiveUser().getEmail(), actual = Math.max.apply(null, [0].concat(filasInformes_().filter(f => f[4] !== 'Manual').map(f => Number(f[0])))), envia = activos_();
   let cupo = MailApp.getRemainingDailyQuota() - RESERVA_CORREOS, n = 0;
   filasInformes_().forEach((f, i) => {
-    if (f[5] !== 'Pendiente') return;
-    const celda = h.getRange(i + 2, 6), s = d.estudiantes.find(x => x.est === f[1]);
-    if (Number(f[0]) < actual) { celda.setValue('Reemplazado'); return; } // un informe viejo ya no sirve
-    if (cupo <= 0) return;
-    if (!s || !s.correo) { celda.setValue('Sin correo'); return; }
+    const manual = f[4] === 'Manual';
+    if (f[5] !== 'Pendiente' || !(envia || manual)) return;
+    const celda = h.getRange(i + 2, 6), s = d.estudiantes.find(x => x.est === f[1]), a = s ? (s.correo ? [s.correo] : []) : deEquipo_(d, f[1]);
+    if (!manual && Number(f[0]) < actual) { celda.setValue('Reemplazado'); return; } // un informe viejo ya no sirve
+    if (cupo < Math.max(1, a.length)) return;
+    if (!a.length) { celda.setValue('Sin correo'); return; }
     celda.setValue('Enviado'); // se marca antes: ante un corte, es preferible no enviar que repetir
     SpreadsheetApp.flush();
-    try { MailApp.sendEmail({ to: s.correo, subject: String(f[2]).trim(), body: String(f[3]).trim(), replyTo: yo, name: 'Equipo docente' }); cupo--; n++; } catch (e) { celda.setValue('Error al enviar'); }
+    try { mandar_(a, String(f[2]).trim(), String(f[3]).trim(), yo); cupo -= a.length; n++; } catch (e) { celda.setValue('Error al enviar'); }
   });
   return n;
 }
 
 function resumenDocente_(d, r, a, w) {
-  const quien = c => { const s = d.estudiantes.find(x => x.est === c); return [s.apellido, s.nombre].filter(String).join(', ') || c; }, l = [], filas = filasInformes_().filter(f => Number(f[0]) === w), eq = Object.values(r.equipos).filter(e => e.integrantes.length);
+  const quien = c => { const s = d.estudiantes.find(x => x.est === c); return [s.apellido, s.nombre].filter(String).join(', ') || c; }, l = [], filas = filasInformes_().filter(f => Number(f[0]) === w && f[4] !== 'Manual'), eq = Object.values(r.equipos).filter(e => e.integrantes.length);
   const seccion = (t, x) => { if (x.length) l.push('', t.toUpperCase(), ...x.map(y => '- ' + y)); };
   l.push('Resumen de la semana ' + w + '.', 'Avances recibidos: ' + d.semanal.filter(x => x.semana === w).length + ' de ' + eq.reduce((n, e) => n + e.integrantes.length, 0) + '.');
   seccion('Avisos de los equipos sin cerrar', d.alertas.filter(x => x.estado === 'Pendiente' || x.estado === 'En seguimiento').map(x => quien(x.est) + ' (' + x.equipo + '), semana ' + x.semana + ': ' + x.motivo.toLowerCase() + '. ' + x.estado));
@@ -148,7 +235,7 @@ function resumenDocente_(d, r, a, w) {
 function estadoInformes_() {
   const f = filasInformes_(), w = Math.max.apply(null, [0].concat(f.map(x => Number(x[0])))), n = {};
   f.filter(x => Number(x[0]) === w).forEach(x => { n[x[5]] = (n[x[5]] || 0) + 1; });
-  return { activos: activos_(), semana: w, cuenta: n, claude: !!propiedades_().getProperty('CLAUDE_KEY'), error: propiedades_().getProperty('ERROR_CLAUDE') || '', lista: f.filter(x => Number(x[0]) === w).map(x => ({ est: x[1], texto: String(x[3]).trim(), origen: x[4], estado: x[5] })) };
+  return { config: config_(), cupo: Math.max(0, MailApp.getRemainingDailyQuota() - RESERVA_CORREOS), yo: Session.getEffectiveUser().getEmail(), activos: activos_(), semana: w, cuenta: n, claude: !!propiedades_().getProperty('CLAUDE_KEY'), error: propiedades_().getProperty('ERROR_CLAUDE') || '', lista: f.filter(x => Number(x[0]) === w).map(x => ({ est: x[1], texto: String(x[3]).trim(), origen: x[4], estado: x[5] })) };
 }
 function panelActivar(si) { exigirDocente_(); propiedades_().setProperty('ENVIOS', si ? 'si' : 'no'); return true; }
 function panelInformes(semana) { exigirDocente_(); return iniciarInformes_(Number(semana)); }
