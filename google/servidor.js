@@ -41,8 +41,8 @@ function abrirPanel() {
 }
 /** Permite abrir el panel en el celular. Implementar como aplicación web: "Ejecutar como: yo" y "Acceso: solo yo". */
 function doGet() {
-  if (!esDocente_()) return HtmlService.createHtmlOutput('<p>Este panel es solo para el docente. Al implementarlo, elegí «Solo yo».</p>');
-  return HtmlService.createHtmlOutputFromFile('Panel').setTitle('Semáforos de proyectos').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  if (!esDocente_()) return HtmlService.createHtmlOutput('<p>Este panel es solo para el docente. Si sos vos, abrilo en un perfil de Chrome o en una ventana de incógnito donde solo esté tu cuenta.</p>');
+  return HtmlService.createHtmlOutputFromFile('Panel').setTitle(conMateria_('Semáforos')).addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 function esDocente_() {
   const a = Session.getActiveUser().getEmail();
@@ -50,10 +50,12 @@ function esDocente_() {
 }
 function exigirDocente_() { if (!esDocente_()) throw new Error('Solo el docente puede usar el panel'); }
 
+/** Dirección de la aplicación web, si ya se implementó. */
+function web_() { try { const u = ScriptApp.getService().getUrl() || ''; return /\/exec$/.test(u) ? u : ''; } catch (e) { return ''; } }
 function panelLeer() {
   exigirDocente_();
   preparar_();
-  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), materia: materia_(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_() };
+  return { tablas: tablas_(), planilla: SpreadsheetApp.getActive().getUrl(), materia: materia_(), web: web_(), unificada: unificada_(), formularios: enlaces_(), informes: estadoInformes_() };
 }
 function panelGuardar(cambios) {
   exigirDocente_();

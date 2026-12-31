@@ -61,7 +61,7 @@ dl.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));g
 details{border-top:1px solid var(--linea)}summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px}details>div{padding-bottom:16px}
 blockquote{margin:0;padding:10px 0;border-top:1px solid var(--linea)}
 td.ancho{white-space:normal;min-width:180px;max-width:320px}.barrita{display:inline-block;height:10px;background:var(--accion);vertical-align:baseline}
-.tareas li{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--linea)}.tareas a{display:inline;padding:0;border:0;color:var(--accion);text-decoration:underline}.tareas a:hover{background:none}.tareas b{font-size:.9375rem;text-align:right}
+.tareas li{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--linea)}.tareas a:not(.boton){display:inline;padding:0;border:0;color:var(--accion);text-decoration:underline}.tareas a:not(.boton):hover{background:none}.tareas b{font-size:.9375rem;text-align:right}
 .correo{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0;padding:16px;background:var(--plano);max-width:72ch}
 ul.simple{padding-left:20px;margin:8px 0}
 @media(max-width:700px){.barra{min-height:52px}nav{position:fixed;left:0;right:0;bottom:0;background:#17251e;margin:0;padding-bottom:env(safe-area-inset-bottom);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0}nav a{min-height:56px;padding:0 2px;font-size:.9375rem;border-bottom:0}nav a[aria-current]{border-top-color:#ffcd3c}main{padding-top:20px}#avisos{bottom:calc(68px + env(safe-area-inset-bottom))}.lista a{grid-template-columns:auto 1fr}.lista .der{grid-column:2;text-align:left}}
@@ -772,6 +772,8 @@ M['nube.js'] = (() => {
 /** Conexión con la planilla cuando la aplicación se abre dentro de Google. En la versión web, EN_GOOGLE es falso. */
 const { desdeTablas, aTablas, diferencias } = M['tablas.js'];
 const EN_GOOGLE = !!globalThis.google?.script?.run;
+/** Dirección de la aplicación instalable. Cambiala si publicás tu propia copia. */
+const APP = 'https:/\/arielbulacio-coder.github.io/semaforos-proyectos/';
 let base = null, reloj = 0, enCurso = false, alCambiar = () => {}, actual = null;
 const llamar = (f, ...a) => new Promise((si, no) => google.script.run.withSuccessHandler(si).withFailureHandler(e => no(new Error(String(e.message || e).replace(/^(Exception|Error|ScriptError): /, '')))) [f](...a));
 const observar = f => { alCambiar = f; };
@@ -801,19 +803,126 @@ async function esperarGuardado() {
   if (pendiente()) throw new Error('No se pudieron guardar tus cambios');
 }
 
-return { EN_GOOGLE, llamar, observar, pendiente, leerNube, guardarNube, esperarGuardado };
+return { EN_GOOGLE, APP, llamar, observar, pendiente, leerNube, guardarNube, esperarGuardado };
+})();
+
+M['demo.js'] = (() => {
+/** Demostración: cursos inventados que se arman en el momento. No usa la red ni guarda nada. */
+const { vacio } = M['motor.js'];
+const { validar } = M['tablas.js'];
+const { ENTREGAS, PROPIAS, analizar, evaluar, datosInforme, armarCorreo } = M['scrum.js'];
+
+const DEMOS = { moviles: 'Aplicaciones Móviles', web: 'Diseño Web Full Stack' };
+const NOMBRES = 'Abril,Bautista,Camila,Dante,Emma,Franco,Giuliana,Hernán,Irina,Joaquín,Kiara,Lautaro,Malena,Nicolás,Oriana,Pedro,Renata,Santino,Tamara,Uriel,Valentina,Walter,Ximena,Yago,Zoe,Alma,Bruno,Celeste,Damián,Elisa'.split(',');
+const APELLIDOS = 'Acosta,Benítez,Cabrera,Domínguez,Espinosa,Figueroa,Godoy,Herrera,Ibáñez,Juárez,Ledesma,Medina,Navarro,Ojeda,Peralta,Quiroga,Rivero,Salinas,Toledo,Urquiza,Vallejos,Yáñez,Zárate,Arias,Bravo,Correa,Duarte,Escobar,Funes,Giménez'.split(',');
+const APPS = {
+  moviles: [['Huerta a mano', 'Organiza las tareas de una huerta escolar'], ['Turnos club', 'Reserva canchas en un club de barrio'], ['Lector claro', 'Lee en voz alta apuntes para personas con baja visión'], ['Viaje compartido', 'Coordina viajes entre estudiantes'], ['Botiquín', 'Recuerda vencimientos del botiquín familiar'], ['Feria cerca', 'Muestra ferias y horarios del barrio']],
+  web: [['Biblioteca viva', 'Gestiona préstamos de una biblioteca popular'], ['Mesa de ayuda', 'Ordena pedidos de soporte de una escuela'], ['Trueque', 'Intercambia libros y materiales'], ['Taller abierto', 'Inscribe a talleres municipales'], ['Refugio', 'Publica mascotas en adopción'], ['Cuentas claras', 'Reparte gastos entre convivientes']],
+};
+/* Una historia distinta por equipo: así la demo muestra cada caso */
+const CASOS = ['al-dia', 'concentrado', 'se-freno', 'abandono', 'atrasado', 'al-dia'], TAMANOS = [5, 4, 6, 5, 4, 4];
+const HICE = ['Terminé la pantalla de registro', 'Conecté el formulario con la base', 'Corregí errores de la lista', 'Escribí pruebas del inicio de sesión', 'Preparé los prototipos de la próxima tarea', 'Revisé el PR de una compañera'];
+const HARE = ['Sumar validaciones', 'Pedir revisión del PR', 'Mejorar la accesibilidad', 'Cerrar la tarea del tablero'];
+const TRABAS = ['No logro publicar la aplicación', 'La base rechaza la conexión', 'No entiendo cómo resolver un conflicto de ramas'];
+
+/** Azar repetible: la demo es siempre igual. */
+function azar(n) { let s = n; return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
+
+function crearDemo(clave) {
+  const r = azar(clave === 'web' ? 77 : 21), de = l => l[Math.floor(r() * l.length)], act = 10, o = { ...vacio(), param: { ini: 4, act, lunes: '2027-03-15', pz: 1 } };
+  o.entregas = ENTREGAS.concat(clave === 'web' ? [['API documentada', 9]] : []).map(([entrega, semana]) => ({ entrega, semana }));
+  let n = 0;
+  const salto = clave === 'web' ? 7 : 0;
+  CASOS.forEach((caso, i) => {
+    const comision = i < 3 ? 'Comisión 1' : 'Comisión 2', equipo = `C${i < 3 ? 1 : 2}-${i % 3 + 1}`, cod = [], [proyecto, resumen] = APPS[clave][i], repo = `ejemplo/${proyecto.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+    for (let k = 0; k < TAMANOS[i]; k++) {
+      n++; const est = 'E' + n; cod.push(est);
+      o.estudiantes.push({ est, equipo, comision, apellido: APELLIDOS[(n * 7 + salto) % 30], nombre: NOMBRES[(n * 11 + salto) % 30], dni: String(n).padStart(8, '0'), correo: `estudiante${n}@example.com`, usuario: `demo-${n}`, rol: k === 0 ? 'Scrum Master' : k === 1 ? 'Product Owner' : 'Desarrollo' });
+    }
+    const flojo = caso === 'atrasado', lider = cod[0], deja = caso === 'abandono' ? cod[4] : '';
+    o.proyectos.push({ equipo, comision, proyecto, resumen: resumen + '.', repo, tablero: 'https:/\/example.com/tablero', diseno: 'https:/\/example.com/prototipos', produccion: '', lider, po: cod[1], tecnica: flojo ? 2.6 : 3.5, gestion: flojo ? 1 : 1.7, reflexion: 0.4, defensa: 0.8 });
+    for (const x of o.entregas) {
+      if (x.semana > act || x.entrega === 'Equipo Scrum completo' || (flojo && x.semana >= 6)) continue;
+      o.presentadas.push({ equipo, entrega: x.entrega, enlace: PROPIAS[x.entrega] ? 'https:/\/example.com/' + PROPIAS[x.entrega] : 'https:/\/example.com/entrega', semana: x.semana + (caso === 'se-freno' && x.semana >= 6 ? 2 : 0), estado: flojo && x.entrega === 'Requerimientos' ? 'Sin permiso' : 'Abre' });
+    }
+    for (let k = 1; k <= 4; k++) {
+      const cerrado = k <= 3 && !(flojo && k > 1) && !(caso === 'se-freno' && k === 3);
+      if (cerrado || (k === 4 && !flojo)) o.sprints.push({ equipo, sprint: k, objetivo: ['Que una persona pueda registrarse', 'Mostrar la información principal', 'Cargar y editar datos', 'Avisos y búsqueda'][k - 1], comprometidas: 8, terminadas: cerrado ? 6 + (i + k) % 3 : null, incremento: cerrado ? 'https:/\/example.com/incremento' : '', aceptado: cerrado, mejora: cerrado ? de(['Dividir las tareas grandes', 'Revisar los PR en el día', 'Avisar antes cuando algo se traba']) : '', aplicada: k > 1 });
+    }
+    for (let w = 4; w <= act; w++) for (const [k, est] of cod.entries()) {
+      const dejo = est === deja && w >= 7, freno = caso === 'se-freno' && w >= 9;
+      let c = 3 + Math.floor(r() * 3), pr = 1 + (r() > 0.8 ? 1 : 0);
+      if (caso === 'concentrado') { c = k === 0 ? 11 : k === 3 ? 0 : 2; pr = k === 0 ? 2 : k === 3 ? 0 : 1; }
+      if (flojo) { c = Math.floor(r() * 3); pr = r() > 0.6 ? 1 : 0; }
+      if (freno) { c = r() > 0.7 ? 1 : 0; pr = 0; }
+      if (dejo) c = pr = 0;
+      o.github.push({ semana: w, est, commits: c, pr, acceso: true, dias: Math.min(c, 1 + Math.floor(r() * 4)), abiertos: pr, revisiones: dejo ? 0 : Math.floor(r() * 3) });
+      if (!dejo && !(flojo && r() > 0.6) && r() > 0.05) { const traba = r() > 0.93; o.semanal.push({ semana: w, est, hice: de(HICE), proximo: de(HARE), bloqueo: traba, detalle: traba ? de(TRABAS) : '' }); }
+      if (k > 0 && !(flojo && w % 2)) o.liderazgo.push({ semana: w, evaluador: lider, evaluado: est, puntaje: dejo || (caso === 'concentrado' && k === 3) ? 1 : flojo ? 3 : 5, hecho: '' });
+    }
+    const quedan = cod.filter(e => e !== deja);
+    for (const a of quedan) {
+      if (flojo && a === cod[3]) continue;
+      const peso = quedan.map((_, k) => (caso === 'concentrado' ? [5, 2, 2, 1][k] : 3)), total = peso.reduce((x, y) => x + y, 0);
+      quedan.forEach((b, k) => { const base = caso === 'concentrado' && k === 3 ? 2 : flojo ? 3 : 4, v = () => (a === b ? null : Math.min(5, base + (r() > 0.5 ? 1 : 0))); o.eval360.push({ evaluador: a, evaluado: b, cumplimiento: v(), calidad: v(), comunicacion: v(), ayuda: null, esfuerzo: Math.round(peso[k] / total * 1e4) / 100, hecho: '' }); });
+    }
+    if (deja) o.alertas.push({ semana: 8, equipo, est: deja, informa: lider, motivo: 'No responde los mensajes', detalle: 'Desde la semana 7. Le escribimos y le ofrecimos una tarea más corta.', estado: 'Pendiente', nota: '' });
+  });
+  return validar(o);
+}
+
+const TEXTO = {
+  equipo: x => (x.actividad_frenada ? 'El ritmo del equipo bajó en las últimas dos semanas y todavía queda el sprint por delante.' : x.commits_concentrados ? 'El proyecto avanza, pero la mayor parte de los aportes viene de una sola persona.' : x.pendientes_scrum.length > 3 ? 'Hay varios pasos de Scrum sin completar, y eso hace más difícil ver el avance.' : 'El equipo mantiene un ritmo parejo y sostiene el objetivo del sprint.'),
+  sigue: x => (x.entregas_vencidas.length ? 'definan quién completa la entrega que falta y para cuándo.' : x.actividad_frenada || x.commits_concentrados ? 'repartan las tareas del sprint en partes que cada persona pueda terminar.' : 'muestren el incremento al Product Owner antes de cerrar el sprint.'),
+  persona: x => (x.avance?.traba ? 'Contaste que algo te está trabando. Llevalo a la próxima reunión del equipo con lo que ya probaste.' : !x.commits_semana ? 'No se ven aportes tuyos en el repositorio. Si trabajaste en otra parte del proyecto, contalo en el avance.' : 'Se ven aportes tuyos en el repositorio. Un buen paso es pedir revisión apenas cierres la tarea.'),
+};
+/** Informes como los de la edición de Google. Los comentarios son de muestra: no se consulta a Claude. */
+function informesDemo(d, w) {
+  const r = evaluar(d, w), a = analizar(d, w), l = [];
+  for (const e of Object.values(r.equipos)) {
+    const datos = datosInforme(d, r, a, e.equipo, w), ia = { equipo: TEXTO.equipo(datos.equipo), siguiente: TEXTO.sigue(datos.equipo), integrantes: datos.integrantes.map(x => ({ codigo: x.codigo, mensaje: TEXTO.persona(x) })) };
+    for (const m of e.integrantes) {
+      const enlaces = [['Avance semanal', 'https:/\/example.com/avance']].concat(m.est === e.lider ? [['Planilla del Scrum Master', 'https:/\/example.com/planilla'], ['Entregas y enlaces del equipo', 'https:/\/example.com/entregas']] : []);
+      l.push({ est: m.est, texto: armarCorreo(d, datos, m.est, ia, enlaces, { propias: m.faltas, equipo: e.faltas }).texto, origen: 'Muestra', estado: 'Prueba' });
+    }
+  }
+  return l;
+}
+function informeDemo(d, w) { const lista = informesDemo(d, w); return { activos: false, semana: w, cuenta: { Prueba: lista.length }, claude: true, error: '', lista }; }
+const nubeDemo = (d, clave) => ({ materia: DEMOS[clave], planilla: '', unificada: '', web: '', formularios: [], informes: informeDemo(d, d.param.act) });
+
+return { DEMOS, crearDemo, informesDemo, informeDemo, nubeDemo };
+})();
+
+M['cursos.js'] = (() => {
+/** Enlaces a los paneles de Google. Se guardan solo en este dispositivo; los datos del curso quedan en Google. */
+const CLAVE = 'semaforos-cursos';
+/** Solo acepta aplicaciones web de Apps Script. */
+function enlaceValido(v) {
+  try { const u = new URL(String(v).trim()); return u.origin === 'https:/\/script.google.com' && /^\/(a\/macros\/[\w.-]+\/|macros\/(u\/\d+\/)?)s\/[\w-]{20,}\/(exec|dev)$/.test(u.pathname) ? u.origin + u.pathname : ''; } catch { return ''; }
+}
+function leerCursos() {
+  try { return JSON.parse(localStorage.getItem(CLAVE) || '[]').map(x => ({ materia: String(x.materia || '').slice(0, 80), enlace: enlaceValido(x.enlace) })).filter(x => x.materia && x.enlace); } catch { return []; }
+}
+function guardarCursos(l) { try { localStorage.setItem(CLAVE, JSON.stringify(l)); return true; } catch { return false; } }
+/** Si la materia ya estaba, reemplaza su enlace. */
+const sumarCurso = (l, materia, enlace) => [...l.filter(x => x.materia.toLowerCase() !== materia.toLowerCase()), { materia, enlace }].sort((a, b) => a.materia.localeCompare(b.materia, 'es'));
+
+return { enlaceValido, leerCursos, guardarCursos, sumarCurso };
 })();
 
 M['app.js'] = (() => {
 const { controlar, vacio, SEMANAS } = M['motor.js'];
 const { abrir, guardar, olvidar, validar, importarPlanilla, leerPersona, limpiarDni, descargar, csv } = M['datos.js'];
 const { contar, limpiarRepo } = M['github.js'];
-const { EN_GOOGLE, llamar, observar, pendiente, leerNube, guardarNube, esperarGuardado } = M['nube.js'];
+const { EN_GOOGLE, APP, llamar, observar, pendiente, leerNube, guardarNube, esperarGuardado } = M['nube.js'];
 const { analizar, evaluar, datosFaltantes, sinNombres: quitarNombres, verDni, ESTADOS } = M['scrum.js'];
+const { DEMOS, crearDemo, informeDemo, nubeDemo } = M['demo.js'];
+const { enlaceValido, leerCursos, guardarCursos, sumarCurso } = M['cursos.js'];
 const { mensaje, pedidoIndividual, pedidoGrupal } = M['textos.js'];
 
 const $ = s => document.querySelector(s), vista = $('#vista');
-let d = EN_GOOGLE ? null : abrir(), nube = null, fallo = '', com = '', rutaNube = '#/semana', ver = d?.param.act, token = '', instalar = null, memoria = false;
+let demo = '', cursos = EN_GOOGLE ? [] : leerCursos(), d = EN_GOOGLE ? null : abrir(), nube = null, fallo = '', com = '', rutaNube = '#/semana', ver = d?.param.act, token = '', instalar = null, memoria = false;
 
 /* ---------- Utilidades ---------- */
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -839,12 +948,18 @@ function avisar(texto, boton, accion) {
   $('#avisos').replaceChildren(c);
   if (accion !== recargar) setTimeout(() => c.remove(), boton ? 9000 : 4500);
 }
+/* La demo no toca los datos guardados. Solo se recuerda, en esta pestaña, cuál estaba abierta */
+const EN_LINEA = () => EN_GOOGLE || !!demo;
+function recordarDemo(k) { try { if (k) sessionStorage.setItem('semaforos-demo', k); else sessionStorage.removeItem('semaforos-demo'); } catch { /* sin almacenamiento */ } }
+function abrirDemo(k) { demo = k; d = crearDemo(k); nube = nubeDemo(d, k); ver = d.param.act; com = ''; recordarDemo(k); }
+function salirDemo() { demo = ''; nube = null; d = abrir(); ver = d?.param.act; com = ''; recordarDemo(''); }
 const recargar = () => location.reload();
 /* Dentro de Google la dirección no se puede usar para navegar: la ruta se guarda en memoria */
 const rutaActual = () => (EN_GOOGLE ? rutaNube : location.hash);
 function ir(r) { if (!EN_GOOGLE) { location.hash = r; return; } rutaNube = r; pintar(); scrollTo(0, 0); vista.focus({ preventScroll: true }); }
 function salvar() {
   if (EN_GOOGLE) return guardarNube(d);
+  if (demo) return;
   if (guardar(d)) return;
   if (!memoria) { memoria = true; avisar('Este navegador no permite guardar. Descargá un respaldo antes de cerrar.'); }
 }
@@ -856,26 +971,30 @@ async function copiar(t) {
 }
 const hoy = () => new Date().toLocaleDateString('sv-SE');
 function reemplazar(nuevo, texto) {
+  if (demo) salirDemo();
   const antes = d;
   d = nuevo; ver = d.param.act; salvar(); ir('#/semana'); pintar();
   avisar(texto, antes ? 'Deshacer' : '', () => { d = antes; ver = d.param.act; salvar(); pintar(); });
 }
 
 /* ---------- Pantallas ---------- */
-const bienvenida = () => `<h1>Seguí a cada equipo y a cada estudiante</h1>
+const inicio = () => `<h1>Seguí a cada equipo y a cada estudiante</h1>
 <p style="margin-top:12px">Un semáforo semanal muestra a quién conviene acercarse. Al cierre, la aplicación sugiere una nota grupal y una individual, con la cuenta a la vista. La nota la decidís vos.</p>
-<div class="inicio">
-<button data-a="ejemplo"><b>Ver un ejemplo</b><small>Seis equipos ficticios para probar todo.</small></button>
-<button data-a="nuevo"><b>Empezar mi curso</b><small>Cargás los equipos y la lista de estudiantes.</small></button>
-<button data-a="elegir-xlsx"><b>Traer mi planilla</b><small>El archivo .xlsx de «Semáforos de proyectos».</small></button>
-<button data-a="elegir-json"><b>Abrir un respaldo</b><small>Un archivo guardado desde esta aplicación.</small></button></div>
-<section><h2>Dónde quedan los datos</h2><p>En este dispositivo. No se envían a ningún servidor. Como incluyen nombres y DNI, usá un dispositivo tuyo, con clave, y guardá los respaldos en un lugar privado.</p></section>`;
+<section><h2>Mis cursos</h2>${cursos.length ? `<p class="suave">Los datos están en tus planillas privadas de Google. Entrás con tu cuenta.</p><ul class="lista tareas">${cursos.map((x, i) => `<li><b>${esc(x.materia)}</b><span class="fila"><a class="boton fuerte" href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">Abrir</a><button data-a="quitar-curso" data-v="${i}" aria-label="Quitar ${esc(x.materia)}">Quitar</button></span></li>`).join('')}</ul><p style="margin-top:12px"><a href="#/conectar">Conectar otro curso</a></p>` : '<p>Conectá tus planillas de Google para trabajar con los datos reales.</p><a class="boton fuerte" href="#/conectar">Conectar un curso</a>'}</section>
+<section><h2>Demo</h2><p>Dos cursos inventados, para probar todo o mostrarlo en clase. Los cambios no se guardan.</p><p class="fila">${Object.entries(DEMOS).map(([k, m]) => `<button data-a="demo" data-v="${k}">${esc(m)}</button>`).join('')}</p></section>
+<section><h2>Trabajar sin Google</h2><p>Los datos quedan solo en este dispositivo y no se envían a ningún servidor. Como incluyen nombres y DNI, usá uno tuyo, con clave.</p><p class="fila">${abrir() ? '<button class="fuerte" data-a="local">Seguir con mi curso guardado</button>' : '<button data-a="nuevo">Empezar un curso</button>'}<button data-a="elegir-xlsx">Traer una planilla .xlsx</button><button data-a="elegir-json">Abrir un respaldo</button></p></section>`;
+function pConectar(materia, enlace) {
+  const e = enlaceValido(enlace || '');
+  return `<a class="volver" href="#/inicio">‹ Inicio</a><h1>Conectar un curso</h1>
+${enlace && !e ? '<p style="margin-top:12px"><b>Ese enlace no es de un panel de Google.</b></p>' : ''}<form data-f="conectar" class="campos" style="margin-top:16px"><label>Materia<input name="materia" required maxlength="80" value="${esc(materia || '')}"></label><label style="grid-column:span 2">Enlace del panel <small>empieza con script.google.com</small><input name="enlace" type="url" required value="${esc(e)}"></label><button class="fuerte">Guardar</button></form>
+<section><h2>De dónde sale el enlace</h2><ol class="simple"><li>Abrí la planilla del curso y entrá a Extensiones › Apps Script.</li><li>Elegí Implementar › Nueva implementación › Aplicación web.</li><li>En «Ejecutar como», dejá tu cuenta. En «Quién tiene acceso», elegí Solo yo.</li><li>Copiá la dirección que termina en /exec.</li></ol><p>El enlace se guarda en este dispositivo. No sirve sin tu cuenta de Google.</p></section>`;
+}
 
 const comisiones = () => [...new Set(d.proyectos.map(e => e.comision).filter(Boolean))];
 const deCom = e => !com || e.comision === com;
 const filtro = () => { const c = comisiones(); if (!c.includes(com)) com = ''; return c.length < 2 ? '' : `<label>Comisión<select id="com"><option value="">Todas</option>${c.map(x => `<option ${x === com ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`; };
 const cargando = () => fallo ? `<h1>No se pudo abrir la planilla</h1><p style="margin-top:12px">${esc(fallo)}</p>${/PERMISSION_DENIED/.test(fallo) ? '<p>Suele pasar cuando Chrome tiene varias cuentas de Google abiertas. Abrí la planilla en un perfil de Chrome o en una ventana de incógnito donde solo esté tu cuenta.</p>' : ''}<button class="fuerte" data-a="releer">Reintentar</button>` : '<h1>Abriendo tu planilla…</h1>';
-const franja = () => (d.ejemplo ? `<div class="franja"><p><b>Estás viendo datos ficticios.</b> Podés cambiar lo que quieras.</p><button data-a="nuevo">Empezar mi curso</button><button data-a="elegir-xlsx">Traer mi planilla</button></div>` : '');
+const franja = () => (demo ? `<div class="franja"><p><b>Demo de ${esc(DEMOS[demo])}: todo es inventado.</b> Los cambios no se guardan.</p>${Object.keys(DEMOS).filter(k => k !== demo).map(k => `<button data-a="demo" data-v="${k}">Ver ${esc(DEMOS[k])}</button>`).join('')}<button data-a="demo" data-v="${demo}">Reiniciar</button><button data-a="salir-demo">Salir</button></div>` : d.ejemplo ? `<div class="franja"><p><b>Estás viendo datos ficticios.</b> Podés cambiar lo que quieras.</p><button data-a="nuevo">Empezar mi curso</button><button data-a="elegir-xlsx">Traer mi planilla</button></div>` : '');
 
 const pasos = () => `<div class="pasos"><button data-a="sem" data-v="-1" aria-label="Semana anterior" ${ver <= d.param.ini ? 'disabled' : ''}>‹</button><button data-a="sem" data-v="1" aria-label="Semana siguiente" ${ver >= d.param.ini + SEMANAS - 1 ? 'disabled' : ''}>›</button></div>`;
 
@@ -910,7 +1029,7 @@ function fichaEquipo(e) {
     ...e.integrantes.map(x => `- ${x.est}: ${x.estado}, ${x.motivo.toLowerCase()}; ${x.commits} commits, ${x.pr} PR aprobados, cumplimiento ${pct(x.cumplimiento)}.`)].join('\n');
 }
 
-const conScrum = () => EN_GOOGLE || d.sprints.length > 0;
+const conScrum = () => EN_LINEA() || d.sprints.length > 0;
 const enlazar = (u, t) => (url(u) ? `<a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t));
 function verScrum(id, m) {
   const x = analizar(d, ver)[id], s = x.scrum, sp = d.sprints.filter(y => y.equipo === id).sort((a, b) => a.sprint - b.sprint), max = Math.max(1, ...m.map(y => y.commits));
@@ -977,12 +1096,12 @@ ${eq.map(e => `<section><h2>${luz(e.colorNota, 'c')} <a href="${ruta('equipo', e
 }
 
 /* ---------- Carga ---------- */
-const partes = a => `<h1>Cargar datos</h1><div class="partes" role="navigation" aria-label="Tipo de datos">${[['equipos', 'Equipos'], ['semana', 'Semana'], ['github', 'GitHub'], ['pares', 'Evaluación 360'], ['archivos', EN_GOOGLE ? 'Planilla' : 'Archivos']].map(([k, t]) => `<a href="#/cargar/${k}" ${k === a ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>`;
+const partes = a => `<h1>Cargar datos</h1><div class="partes" role="navigation" aria-label="Tipo de datos">${[['equipos', 'Equipos'], ['semana', 'Semana'], ['github', 'GitHub'], ['pares', 'Evaluación 360'], ['archivos', EN_LINEA() ? 'Planilla' : 'Archivos']].map(([k, t]) => `<a href="#/cargar/${k}" ${k === a ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>`;
 const elegir = (id, sel, nombre = 'Equipo') => `<label style="max-width:320px">${nombre}<select id="${id}">${d.proyectos.map(e => `<option value="${esc(e.equipo)}" ${e.equipo === sel ? 'selected' : ''}>${esc(e.equipo)}${e.proyecto ? ' · ' + esc(e.proyecto) : ''}</option>`).join('')}</select></label>`;
 let eqSel = '', evSel = '';
 
 function cEquipos() {
-  const a = controlar(d).concat(EN_GOOGLE ? datosFaltantes(d) : []);
+  const a = controlar(d).concat(EN_LINEA() ? datosFaltantes(d) : []);
   const sueltos = d.estudiantes.filter(s => !s.equipo).length;
   return `${EN_GOOGLE ? `<section><h2>Lista del curso</h2><p>Con esta lista se arman los formularios. ${d.estudiantes.length ? `Hay ${d.estudiantes.length} estudiantes, ${sueltos} sin equipo.` : ''}</p><form data-f="lista"><label>Pegá las columnas desde tu planilla <small>Una persona por línea: comisión, apellido, nombre, DNI, correo.</small><textarea name="lista" required placeholder="Comisión 2, Apellido, Nombre, 12345678, correo@example.com"></textarea></label><button class="fuerte" style="margin-top:12px">Cargar lista</button></form></section>` : ''}<section><h2>Agregar un equipo</h2><form data-f="equipo" class="campos"><label>Nombre del equipo<input name="equipo" required maxlength="40"></label><label>Proyecto<input name="proyecto" maxlength="80"></label><label>Repositorio <small>usuario/repositorio</small><input name="repo" autocapitalize="off"></label><label style="grid-column:1/-1">Integrantes <small>Uno por línea: apellido, nombre, DNI, usuario de GitHub. Podés pegar esas columnas desde una planilla. El primero queda como líder.</small><textarea name="gente" placeholder="Apellido, Nombre, 12345678, usuario1&#10;Apellido, Nombre, 23456789, usuario2" autocapitalize="off"></textarea></label><button class="fuerte">Agregar equipo</button></form></section>
 ${a.length && d.proyectos.length ? `<section><h2>Para corregir</h2><ul class="simple">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
@@ -1026,11 +1145,14 @@ ${m.length ? `<form data-f="pares"><div class="desliza"><table><thead><tr><th sc
 <p class="suave">Si usás un formulario en línea, reuní las respuestas en la planilla y traela desde <a href="#/cargar/archivos">Archivos</a>.</p></section>`;
 }
 
-const cNube = () => `<section><h2>Traer equipos de otra planilla</h2><p>Lee una planilla unificada como la de 2026: comisiones, equipos, integrantes, correos y enlaces. Agrega lo nuevo y no borra ni pisa lo que cargaste.</p>
+const cDemo = () => `<section><h2>Formularios</h2><p>En un curso real salen de tu lista, con los nombres ya puestos.</p><div class="desliza"><table><thead><tr><th scope="col">Formulario</th><th scope="col" class="izq">Quién</th><th scope="col" class="izq">Cuándo</th></tr></thead><tbody>${[['Alta del equipo', 'Scrum Master', 'Una vez, o si algo cambia'], ['Entregas del equipo', 'Scrum Master', 'En cada entrega'], ['Planilla del Scrum Master', 'Scrum Master', 'Cada semana'], ['Aviso al docente', 'Scrum Master', 'Si alguien no participa'], ['Avance semanal', 'Todos', 'Cada semana'], ['Evaluación 360 final', 'Todos', 'Al cierre']].map(x => `<tr><td>${x[0]}</td><td class="izq">${x[1]}</td><td class="izq">${x[2]}</td></tr>`).join('')}</tbody></table></div></section>
+<section><h2>Planilla de Google</h2><p>Con un curso real, todo lo que ves acá se lee y se guarda en tu planilla privada.</p><a class="boton fuerte" href="#/conectar">Conectar un curso</a></section>`;
+const enApp = () => `<section><h2>Abrirlo desde la aplicación</h2>${url(nube.web) ? `<p>Agrega este curso a la pantalla de inicio de la aplicación, en este dispositivo.</p><a class="boton" href="${APP}#/conectar/${encodeURIComponent(nube.materia || 'Mi curso')}/${encodeURIComponent(nube.web)}" target="_blank" rel="noopener noreferrer">Agregar a la aplicación</a>` : '<p>En Apps Script, elegí Implementar › Nueva implementación › Aplicación web, con «Ejecutar como: yo» y acceso «Solo yo». Después volvé acá.</p>'}</section>`;
+const cNube = () => demo ? cDemo() : `<section><h2>Traer equipos de otra planilla</h2><p>Lee una planilla unificada como la de 2026: comisiones, equipos, integrantes, correos y enlaces. Agrega lo nuevo y no borra ni pisa lo que cargaste.</p>
 <form data-f="unificada"><label>Enlace<input name="enlace" type="url" required value="${esc(nube.unificada)}"></label><button class="fuerte" style="margin-top:12px">Traer equipos</button></form></section>
 <section><h2>Formularios</h2>${nube.formularios.length ? `<ul class="simple">${nube.formularios.map(([t, u]) => `<li><a href="${esc(url(u))}" target="_blank" rel="noopener noreferrer">${esc(t)}</a></li>`).join('')}</ul><button data-a="nube-formularios">Traer respuestas nuevas</button>` : '<p>Crealos desde la planilla: menú Semáforos, paso 2.</p>'}</section>
-<section><h2>Tu planilla privada</h2><p>Todo lo que cargás en el panel se guarda ahí. Si la editaste a mano, volvé a leerla.</p><p class="fila"><a class="boton" href="${esc(url(nube.planilla))}" target="_blank" rel="noopener noreferrer">Abrir planilla</a><button data-a="releer">Volver a leer</button><button data-a="respaldo">Descargar respaldo</button></p></section><div id="res" role="status" style="margin-top:20px"></div>`;
-const cArchivos = () => EN_GOOGLE ? cNube() : `<section><h2>Traer la planilla</h2><p>Descargá la hoja «Semáforos de proyectos» como Microsoft Excel (.xlsx) y elegila acá. Reemplaza los datos del curso. Conserva los nombres, los DNI y las notas decididas si coinciden el código, el equipo y el usuario de GitHub.</p><p class="suave">La planilla une los datos por código. Si es solo tuya, podés agregar en «Estudiantes» las columnas apellido, nombre y dni. No las agregues en una planilla compartida.</p><button class="fuerte" data-a="elegir-xlsx">Elegir planilla</button></section>
+<section><h2>Tu planilla privada</h2><p>Todo lo que cargás en el panel se guarda ahí. Si la editaste a mano, volvé a leerla.</p><p class="fila"><a class="boton" href="${esc(url(nube.planilla))}" target="_blank" rel="noopener noreferrer">Abrir planilla</a><button data-a="releer">Volver a leer</button><button data-a="respaldo">Descargar respaldo</button></p></section>${enApp()}<div id="res" role="status" style="margin-top:20px"></div>`;
+const cArchivos = () => EN_LINEA() ? cNube() : `<section><h2>Traer la planilla</h2><p>Descargá la hoja «Semáforos de proyectos» como Microsoft Excel (.xlsx) y elegila acá. Reemplaza los datos del curso. Conserva los nombres, los DNI y las notas decididas si coinciden el código, el equipo y el usuario de GitHub.</p><p class="suave">La planilla une los datos por código. Si es solo tuya, podés agregar en «Estudiantes» las columnas apellido, nombre y dni. No las agregues en una planilla compartida.</p><button class="fuerte" data-a="elegir-xlsx">Elegir planilla</button></section>
 <section><h2>Respaldo</h2><p>Guardá uno por semana. Sirve para pasar el curso a otro dispositivo. Incluye nombres, DNI y notas: no lo compartas ni lo subas a un sitio público.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button data-a="elegir-json">Abrir un respaldo</button></p></section>`;
 const sinEquipos = () => '<section><p>Primero cargá los equipos y sus integrantes.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a></section>';
 const noEsta = q => `<h1>No encontramos ${q}</h1><p style="margin-top:12px"><a href="#/semana">Volver a la semana</a></p>`;
@@ -1038,8 +1160,8 @@ const noEsta = q => `<h1>No encontramos ${q}</h1><p style="margin-top:12px"><a h
 /* ---------- Informes ---------- */
 function pInformes() {
   const i = nube.informes, c = i.cuenta, n = Object.entries(c).map(([k, v]) => `${v} ${{ Prueba: 'de prueba', Enviado: 'enviados', Pendiente: 'en espera', Reemplazado: 'reemplazados', 'Sin correo': 'sin correo' }[k] || 'con error'}`).join(', '), hasta = d.param.act;
-  return `<div class="cab"><div><h1>Informes</h1><p class="suave" style="margin:4px 0 0">${i.activos ? 'Salen solos cada lunes.' : 'Modo de prueba: no se envía ninguno a estudiantes.'}</p></div>
-<button class="fuerte" data-a="nube-informes" ${d.param.lunes && d.proyectos.length ? '' : 'disabled'}>Generar los de la semana ${hasta}</button></div>
+  return `${franja()}<div class="cab"><div><h1>Informes</h1><p class="suave" style="margin:4px 0 0">${i.activos ? 'Salen solos cada lunes.' : 'Modo de prueba: no se envía ninguno a estudiantes.'}${demo ? ' En la demo los comentarios son de muestra.' : ''}</p></div>
+<button class="fuerte" data-a="nube-informes" ${d.param.lunes && d.proyectos.length ? '' : 'disabled'}>Generar los de la semana ${demo ? ver : hasta}</button></div>
 <div id="res" role="status" style="margin-top:16px"></div>
 <section>${i.activos ? '<h2>Los envíos están activos</h2><p>Cada estudiante recibe un correo por semana. Google limita los envíos diarios: si no alcanza el cupo, los demás salen al día siguiente.</p><button data-a="nube-activar" data-v="">Pausar los envíos</button>' : `<h2>Revisá antes de activar</h2><p>Los informes de prueba quedan abajo y en la pestaña Informes. El resumen del lunes te llega solo a vos.</p><details><summary>Activar los envíos</summary><div><p>Desde el próximo informe, cada estudiante recibirá el suyo sin que lo revises antes. Los de prueba no se envían. Podés pausarlo cuando quieras.</p><button class="fuerte" data-a="nube-activar" data-v="si">Activar</button></div></details>`}</section>
 <section><h2>Redacción</h2><p>${i.claude ? 'Claude escribe el comentario de cada equipo y de cada persona. Recibe códigos, sin nombres, DNI ni correos. Si un texto menciona notas, a otra persona o un número que no está en los datos, se descarta.' : 'Falta la clave de Claude: por ahora los informes salen solo con los datos. Se carga en el menú Semáforos, paso 4.'}${i.error ? ` <b>La última vez Claude no respondió en algún equipo (${esc(i.error)}).</b>` : ''}</p></section>
@@ -1063,16 +1185,19 @@ const avisosPesos = () => controlar(d).filter(x => /pesos/.test(x)).map(x => `<b
 /* ---------- Dibujo ---------- */
 function pintar(foco) {
   const [, a = '', b = '', c = ''] = rutaActual().split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
-  $('#nav').hidden = !d;
-  $('#nav').innerHTML = d ? [['semana', 'Semana'], ['cargar', 'Cargar'], ...(EN_GOOGLE ? [['informes', 'Informes']] : []), ['cierre', 'Cierre'], ['ajustes', 'Ajustes']].map(([k, t]) => `<a href="#/${k}" ${k === a || (k === 'semana' && ['', 'equipo', 'estudiante'].includes(a)) ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
+  const enInicio = !EN_GOOGLE && (a === 'inicio' || a === 'conectar' || (!a && cursos.length > 0 && !demo));
+  $('#nav').hidden = !d || enInicio;
+  $('#nav').innerHTML = d ? [['semana', 'Semana'], ['cargar', 'Cargar'], ...(EN_LINEA() ? [['informes', 'Informes']] : []), ['cierre', 'Cierre'], ['ajustes', 'Ajustes']].map(([k, t]) => `<a href="#/${k}" ${k === a || (k === 'semana' && ['', 'equipo', 'estudiante'].includes(a)) ? 'aria-current="page"' : ''}>${t}</a>`).join('') : '';
   let h;
-  if (!d) h = EN_GOOGLE ? cargando() : bienvenida();
+  if (!EN_GOOGLE && a === 'conectar') h = pConectar(b, c);
+  else if (!d) h = EN_GOOGLE ? cargando() : inicio();
+  else if (!EN_GOOGLE && (a === 'inicio' || (!a && cursos.length && !demo))) h = inicio();
   else if (a === 'equipo') h = pEquipo(b);
   else if (a === 'estudiante') h = pPersona(b);
   else if (a === 'cierre') h = pCierre();
-  else if (a === 'informes' && EN_GOOGLE) h = pInformes();
+  else if (a === 'informes' && EN_LINEA()) h = pInformes();
   else if (a === 'ajustes') h = pAjustes();
-  else if (a === 'cargar') h = partes(b || 'equipos') + ({ semana: cSemana, github: EN_GOOGLE ? cGithubNube : cGithub, pares: () => cPares(c), archivos: cArchivos }[b] || cEquipos)();
+  else if (a === 'cargar') h = partes(b || 'equipos') + ({ semana: cSemana, github: EN_LINEA() ? cGithubNube : cGithub, pares: () => cPares(c), archivos: cArchivos }[b] || cEquipos)();
   else h = pSemana();
   vista.innerHTML = h;
   const t = vista.querySelector('h1')?.textContent;
@@ -1080,7 +1205,7 @@ function pintar(foco) {
   sumar();
   if (foco) vista.querySelector(foco)?.focus();
 }
-addEventListener('hashchange', () => { pintar(); scrollTo(0, 0); vista.focus({ preventScroll: true }); });
+addEventListener('hashchange', () => { const m = location.hash.match(/^#\/demo\/?(\w*)$/); if (m && !EN_GOOGLE) { abrirDemo(DEMOS[m[1]] ? m[1] : 'moviles'); history.replaceState(null, '', '#/semana'); } pintar(); scrollTo(0, 0); vista.focus({ preventScroll: true }); });
 
 /* ---------- Acciones ---------- */
 function archivo(tipo) {
@@ -1108,7 +1233,10 @@ function archivo(tipo) {
 }
 
 const acciones = {
-  async ejemplo() { try { const r = await fetch('datos/ejemplo.json'); if (!r.ok) throw 0; reemplazar(validar(await r.json()), 'Ejemplo listo.'); } catch { avisar('No se pudo cargar el ejemplo.'); } },
+  demo(k) { abrirDemo(k); if (rutaActual() === '#/semana') pintar(); else ir('#/semana'); scrollTo(0, 0); },
+  'salir-demo'() { salirDemo(); ir('#/inicio'); pintar(); },
+  local() { ir('#/semana'); },
+  'quitar-curso'(i) { const antes = cursos; cursos = cursos.filter((_, k) => k !== Number(i)); guardarCursos(cursos); pintar(); avisar('Se quitó de este dispositivo. La planilla sigue en Google.', 'Deshacer', () => { cursos = antes; guardarCursos(cursos); pintar(); }); },
   nuevo() { reemplazar(vacio(), 'Curso nuevo.'); ir('#/cargar/equipos'); navigator.storage?.persist?.(); },
   'elegir-xlsx': () => archivo('xlsx'), 'elegir-json': () => archivo('json'),
   sem(v) { ver = limita(ver + Number(v), d.param.ini, d.param.ini + SEMANAS - 1); pintar(); (vista.querySelector(`[data-a=sem][data-v="${v}"]:not(:disabled)`) || vista.querySelector('[data-a=sem]:not(:disabled)'))?.focus(); },
@@ -1130,11 +1258,12 @@ const acciones = {
   },
   traer,
   releer: abrirNube,
-  'nube-informes': (_, b) => conNube(b, () => llamar('panelInformes', d.param.act), r => `<p>Informes nuevos: ${r.nuevos}.${r.faltan ? ` Faltan ${r.faltan} equipos: Google sigue en un minuto. Volvé a abrir el panel más tarde.` : ''}</p>`),
-  'nube-activar': (v, b) => conNube(b, () => llamar('panelActivar', !!v), () => `<p>${v ? 'Los envíos están activos.' : 'Los envíos están en pausa.'}</p>`),
+  'nube-informes': (_, b) => demo ? muestra(() => { nube.informes = { ...informeDemo(d, ver), activos: nube.informes.activos }; }, 'Informes de muestra generados.') : conNube(b, () => llamar('panelInformes', d.param.act), r => `<p>Informes nuevos: ${r.nuevos}.${r.faltan ? ` Faltan ${r.faltan} equipos: Google sigue en un minuto. Volvé a abrir el panel más tarde.` : ''}</p>`),
+  'nube-activar': (v, b) => demo ? muestra(() => { nube.informes.activos = !!v; }, v ? 'En un curso real, ahora saldrían solos. La demo no envía correos.' : 'Los envíos están en pausa.') : conNube(b, () => llamar('panelActivar', !!v), () => `<p>${v ? 'Los envíos están activos.' : 'Los envíos están en pausa.'}</p>`),
   'nube-formularios': (_, b) => conNube(b, () => llamar('panelFormularios'), r => `<p>${r.total ? `Respuestas nuevas: ${r.total}.` : 'No hay respuestas nuevas.'}</p>` + avisosNube(r)),
-  'nube-github': (_, b) => conNube(b, () => llamar('panelGithub', ver), r => `<p>Equipos leídos: ${r.listos}.${r.faltan ? ` Faltan ${r.faltan}: Google sigue en un minuto. Volvé a leer la planilla más tarde.` : ''}</p>` + avisosNube(r)),
+  'nube-github': (_, b) => demo ? muestra(() => {}, 'La demo ya trae los aportes. En un curso real se leen de GitHub.') : conNube(b, () => llamar('panelGithub', ver), r => `<p>Equipos leídos: ${r.listos}.${r.faltan ? ` Faltan ${r.faltan}: Google sigue en un minuto. Volvé a leer la planilla más tarde.` : ''}</p>` + avisosNube(r)),
 };
+function muestra(f, texto) { f(); pintar(); avisar(texto); }
 const avisosNube = r => (r.avisos.length ? `<h3 style="margin-top:12px">Para revisar</h3><ul class="simple">${r.avisos.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
 async function abrirNube() {
   fallo = ''; if (!d) pintar();
@@ -1143,6 +1272,7 @@ async function abrirNube() {
 }
 /** Primero guarda lo pendiente, después trabaja en Google y al final vuelve a leer la planilla. */
 async function conNube(boton, tarea, informe) {
+  if (demo) return;
   const texto = boton.textContent, r0 = rutaActual();
   boton.disabled = true; boton.textContent = 'Trabajando…';
   try {
@@ -1285,6 +1415,13 @@ function personas(texto, equipo) {
 vista.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, t = f.dataset.f, v = f.dataset.v, x = Object.fromEntries(new FormData(f));
+  if (t === 'conectar') {
+    const e = enlaceValido(x.enlace);
+    if (!e) return avisar('El enlace tiene que ser el de la aplicación web, en script.google.com, y terminar en /exec.');
+    cursos = sumarCurso(cursos, x.materia.trim(), e);
+    const bien = guardarCursos(cursos); ir('#/inicio'); avisar(bien ? `${x.materia.trim()} quedó conectada.` : 'Este navegador no permite guardar el enlace.');
+    return;
+  }
   if (t === 'unificada') conNube(f.querySelector('button'), () => llamar('panelUnificada', x.enlace), r => `<p>Equipos nuevos: ${r.equipos}. Estudiantes nuevos: ${r.estudiantes}.</p>` + avisosNube(r));
   if (t === 'equipo') {
     const equipo = x.equipo.trim(), g = personas(x.gente, equipo);
@@ -1356,6 +1493,11 @@ if (!EN_GOOGLE && 'serviceWorker' in navigator && /^(https:|http:\/\/localhost|h
     if (r.waiting && navigator.serviceWorker.controller) espera(r.waiting);
     r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) espera(w); }); });
   }).catch(() => {});
+}
+if (!EN_GOOGLE) {
+  let k = ''; try { k = sessionStorage.getItem('semaforos-demo') || ''; } catch { /* sin almacenamiento */ }
+  const m = location.hash.match(/^#\/demo\/?(\w*)$/);
+  if (m) { abrirDemo(DEMOS[m[1]] ? m[1] : 'moviles'); history.replaceState(null, '', '#/semana'); } else if (DEMOS[k]) abrirDemo(k);
 }
 pintar();
 if (EN_GOOGLE) {
