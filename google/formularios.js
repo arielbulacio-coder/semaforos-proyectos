@@ -184,6 +184,12 @@ function respuestas_() {
   let total = 0;
   const persona = c => d.estudiantes.find(s => s.est === c), equipo = c => d.proyectos.find(e => e.equipo === c), num = x => { const n = parseFloat(String(x || '').replace(',', '.')); return isFinite(n) ? n : null; };
   const poner = (lista, igual, x) => { const i = lista.findIndex(igual); if (i < 0) lista.push(x); else lista[i] = Object.assign({}, lista[i], x); };
+  /** Cambiar un enlace que ya se podía abrir no lo convierte en una entrega tardía. */
+  const presenta = (eq, entrega, enlace, w) => {
+    if (!enlace) return;
+    const x = d.presentadas.find(y => y.equipo === eq && y.entrega === entrega), vale = x && x.enlace && !/^(No abre|Sin permiso)$/.test(x.estado);
+    poner(d.presentadas, y => y === x, { equipo: eq, entrega: entrega, enlace: enlace, semana: vale ? x.semana : Math.max(1, w), estado: '' });
+  };
   Object.keys(FORMS).forEach(k => {
     if (!p.getProperty(k)) return;
     if (!d.param.lunes && k !== 'FORM_EQUIPO' && k !== 'FORM_ALERTA') return;
@@ -217,6 +223,7 @@ function respuestas_() {
           d.proyectos.push(q = { equipo: base + n, comision: lider.comision, proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', po: '', tecnica: null, gestion: null, reflexion: null, defensa: null, resumen: '' });
         }
         Object.assign(q, { proyecto: String(v['Nombre de la aplicación'] || '').trim(), resumen: String(v['Resumen de la aplicación: qué hace y para quién'] || '').trim(), lider: lider.est, po: po === lider ? '' : po.est, repo: String(v['Repositorio de GitHub'] || '').trim(), tablero: String(v['Tablero Kanban'] || '').trim() });
+        presenta(q.equipo, 'Repositorio de GitHub', q.repo, w); presenta(q.equipo, 'Tablero Kanban', q.tablero, w);
         const gente = [[lider.est, v[U_GITHUB('Scrum Master')]], [po.est, v[U_GITHUB('Product Owner')]]].concat(OTROS.map(n => [codigo_(v['Integrante ' + n]), v[U_GITHUB('integrante ' + n)]])).filter((x, i, l) => persona(x[0]) && l.findIndex(y => y[0] === x[0]) === i);
         d.estudiantes.filter(x => x.equipo === q.equipo && x.rol !== 'Baja' && !gente.some(y => y[0] === x.est)).forEach(x => { x.equipo = ''; x.rol = ''; avisos.push(quien(x) + ': ' + q.equipo + ' ya no lo incluye. Quedó sin equipo'); });
         gente.forEach(y => {
@@ -231,7 +238,7 @@ function respuestas_() {
         ajeno(persona(e.lider));
         const propio = PROPIAS[v.Entrega];
         if (propio) e[propio] = String(v.Enlace || '').trim();
-        poner(d.presentadas, x => x.equipo === e.equipo && x.entrega === v.Entrega, { equipo: e.equipo, entrega: String(v.Entrega), enlace: String(v.Enlace || '').trim(), semana: w, estado: '' });
+        presenta(e.equipo, String(v.Entrega), String(v.Enlace || '').trim(), w);
       }
       if (k === 'FORM_ALERTA' && e) {
         const c = codigo_(v[A_QUIEN]), autor = d.estudiantes.find(x => correo && x.correo.toLowerCase() === correo), destino = persona(c) ? [c] : d.estudiantes.filter(x => x.equipo === e.equipo && x.rol !== 'Baja').map(x => x.est);

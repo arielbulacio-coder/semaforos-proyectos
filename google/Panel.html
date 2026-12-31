@@ -88,11 +88,12 @@ const SEMANAS = 12;
 const PARAMETROS = {
   ini: 4, act: 4, lunes: '', mc: 3, mp: 1, wc: 0.6, wp: 0.4, uv: 0.8, ur: 0.5, lb: 2,
   pP: 0.4, pG: 0.3, pE: 0.2, pL: 0.1, me: 2, nv: 7, na: 4, fe: 0.65, dr: 2,
+  pz: 0, za: 0.1, zt: 1, zm: 0.1, z3: 0.5, zi: 1.5, zs: 0.1, zx: 0.3, zf: 0.5, zg: 1.5,
 };
 
 const vacio = () => ({
   version: 1, ejemplo: false, param: { ...PARAMETROS }, proyectos: [], estudiantes: [],
-  semanal: [], github: [], liderazgo: [], eval360: [], entregas: [], presentadas: [], sprints: [], alertas: [], decisiones: {},
+  semanal: [], github: [], liderazgo: [], eval360: [], entregas: [], presentadas: [], sprints: [], alertas: [], justificadas: [], decisiones: {},
 });
 
 const num = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -234,7 +235,7 @@ function controlar(d) {
   return a;
 }
 
-return { SEMANAS, PARAMETROS, vacio, factor, calcular, controlar };
+return { SEMANAS, PARAMETROS, vacio, factor, colorNota, calcular, controlar };
 })();
 
 M['tablas.js'] = (() => {
@@ -253,10 +254,14 @@ const HOJAS = {
   Entregas_equipo: { col: ['equipo', 'entrega', 'enlace', 'semana', 'estado'], clave: [0, 1], numeros: [3] },
   Sprints: { col: ['equipo', 'sprint', 'objetivo', 'tareas_comprometidas', 'tareas_terminadas', 'enlace_incremento', 'aceptado_por_po', 'mejora_acordada', 'aplicaron_la_anterior'], clave: [0, 1], numeros: [1, 3, 4] },
   Alertas: { col: ['semana', 'equipo', 'estudiante', 'informa', 'motivo', 'que_paso', 'estado', 'intervencion'], clave: [0, 1, 2], numeros: [0] },
+  Justificadas: { col: ['quien', 'que'], clave: [0, 1], numeros: [] },
   Decisiones: { col: ['estudiante', 'nota', 'fundamento', 'sugerida', 'datos_hasta_semana', 'fecha'], clave: [0], numeros: [1, 3, 4] },
 };
 const LUNES = 'Lunes de la semana 1', UNIFICADA = 'Enlace a la planilla unificada de proyectos';
 const ETIQUETAS = [['ini', 'Primera semana con código'], ['act', 'Semana actual'], ['lunes', LUNES], ['mc', 'Commits válidos por semana'], ['mp', 'PR aprobados por semana'], ['wc', 'Peso de los commits en el cumplimiento'], ['wp', 'Peso de los PR en el cumplimiento'], ['uv', 'Verde desde'], ['ur', 'Rojo por debajo de'], ['lb', 'Puntaje de liderazgo que pide mirar'], ['pP', 'Peso de la evaluación de pares'], ['pG', 'Peso de la contribución en GitHub'], ['pE', 'Peso del reparto del esfuerzo'], ['pL', 'Peso de la evaluación de liderazgo'], ['me', 'Evaluaciones de pares mínimas'], ['nv', 'Nota para verde'], ['na', 'Nota para amarillo'], ['fe', 'Factor que pide entrevista'], ['dr', 'Diferencia que pide revisar']];
+
+/** Descuentos por incumplimientos. Se leen por su nombre, no por su posición. */
+const DESCUENTOS = [['pz', 'Descontar incumplimientos (1 sí, 0 no)'], ['za', 'Descuento por avance semanal sin responder'], ['zt', 'Avances sin responder que se toleran'], ['zm', 'Descuento por planilla del Scrum Master sin responder'], ['z3', 'Descuento por no responder la evaluación 360'], ['zi', 'Tope del descuento individual'], ['zs', 'Descuento por semana de atraso en una entrega'], ['zx', 'Tope por atraso en cada entrega'], ['zf', 'Descuento por entrega sin presentar'], ['zg', 'Tope del descuento grupal']];
 
 const s = v => (v === null || v === undefined ? '' : String(v).trim());
 const n = v => { if (v === '' || v === null || v === undefined) return null; const x = Number(String(v).replace(',', '.')); return Number.isFinite(x) ? x : null; };
@@ -295,6 +300,7 @@ function validar(o) {
   d.presentadas = l('presentadas').filter(x => s(x.equipo) && s(x.entrega)).map(x => ({ equipo: s(x.equipo), entrega: s(x.entrega), enlace: s(x.enlace), semana: n(x.semana), estado: s(x.estado) }));
   d.sprints = l('sprints').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), sprint: n(x.sprint), objetivo: s(x.objetivo), comprometidas: n(x.comprometidas), terminadas: n(x.terminadas), incremento: s(x.incremento), aceptado: !!x.aceptado, mejora: s(x.mejora), aplicada: !!x.aplicada }));
   d.alertas = l('alertas').filter(x => s(x.est)).map(x => ({ semana: n(x.semana) ?? 0, equipo: s(x.equipo), est: s(x.est), informa: s(x.informa), motivo: s(x.motivo), detalle: s(x.detalle), estado: s(x.estado) || 'Pendiente', nota: s(x.nota) }));
+  d.justificadas = l('justificadas').filter(x => s(x.quien) && s(x.que)).map(x => ({ quien: s(x.quien), que: s(x.que) }));
   for (const [k, v] of Object.entries(o.decisiones || {})) if (v && n(v.nota) !== null) d.decisiones[k] = { nota: n(v.nota), fundamento: s(v.fundamento), sugerida: n(v.sugerida), corte: n(v.corte), fecha: s(v.fecha) };
   return d;
 }
@@ -307,6 +313,8 @@ function desdeTablas(h) {
   const v = f('Parametros').map(r => r[1]), o = { ...vacio(), param: {} };
   ETIQUETAS.forEach(([k], i) => { o.param[k] = v[i]; });
   o.param.lunes = typeof v[2] === 'number' ? new Date(Date.UTC(1899, 11, 30) + v[2] * 864e5).toISOString().slice(0, 10) : s(v[2]).slice(0, 10);
+  const porNombre = Object.fromEntries(f('Parametros').map(r => [s(r[0]), r[1]]));
+  DESCUENTOS.forEach(([k, t]) => { o.param[k] = porNombre[t]; });
   o.proyectos = f('Proyectos').map(r => ({ equipo: r[0], comision: r[1], proyecto: r[2], repo: r[3], tablero: r[4], diseno: r[5], produccion: r[6], lider: r[7], tecnica: r[8], gestion: r[9], reflexion: r[10], defensa: r[11], po: r[12], resumen: r[13] }));
 
   const col = Object.fromEntries((h.Estudiantes[0] || []).map((t, i) => [s(t).toLowerCase(), i]));
@@ -319,6 +327,7 @@ function desdeTablas(h) {
   o.presentadas = f('Entregas_equipo').map(r => ({ equipo: r[0], entrega: r[1], enlace: r[2], semana: r[3], estado: r[4] }));
   o.sprints = f('Sprints').map(r => ({ equipo: r[0], sprint: r[1], objetivo: r[2], comprometidas: r[3], terminadas: r[4], incremento: r[5], aceptado: si(r[6]), mejora: r[7], aplicada: si(r[8]) }));
   o.alertas = f('Alertas').map(r => ({ semana: r[0], equipo: r[1], est: r[2], informa: r[3], motivo: r[4], detalle: r[5], estado: r[6], nota: r[7] }));
+  o.justificadas = f('Justificadas').map(r => ({ quien: r[0], que: r[1] }));
   o.decisiones = Object.fromEntries(f('Decisiones').map(r => [s(r[0]), { nota: r[1], fundamento: r[2], sugerida: r[3], corte: r[4], fecha: s(r[5]).slice(0, 10) }]));
   const d = validar(o);
   d.semanal = ultimas(d.semanal, ['semana', 'est']);
@@ -329,7 +338,7 @@ function desdeTablas(h) {
 function aTablas(d) {
   const b = v => (v ? 'Sí' : 'No');
   return {
-    Parametros: ETIQUETAS.map(([k, t]) => [t, d.param[k]]),
+    Parametros: [...ETIQUETAS, ...DESCUENTOS].map(([k, t]) => [t, d.param[k]]),
     Proyectos: d.proyectos.map(x => [x.equipo, x.comision, x.proyecto, x.repo, x.tablero, x.diseno, x.produccion, x.lider, x.tecnica ?? '', x.gestion ?? '', x.reflexion ?? '', x.defensa ?? '', x.po || '', x.resumen || '']),
     Estudiantes: d.estudiantes.map(x => [x.est, x.equipo, x.usuario, x.rol, x.apellido || '', x.nombre || '', x.dni || '', x.correo || '', x.revisar || '', x.comision || '']),
     Semanal: d.semanal.map(x => [null, x.semana, x.est, x.hice, x.enlace, b(x.bloqueo), x.detalle, x.ia, x.proximo]),
@@ -340,6 +349,7 @@ function aTablas(d) {
     Entregas_equipo: d.presentadas.map(x => [x.equipo, x.entrega, x.enlace, x.semana ?? '', x.estado]),
     Sprints: d.sprints.map(x => [x.equipo, x.sprint, x.objetivo, x.comprometidas ?? '', x.terminadas ?? '', x.incremento, b(x.aceptado), x.mejora, b(x.aplicada)]),
     Alertas: d.alertas.map(x => [x.semana, x.equipo, x.est, x.informa, x.motivo, x.detalle, x.estado, x.nota]),
+    Justificadas: d.justificadas.map(x => [x.quien, x.que]),
     Decisiones: Object.entries(d.decisiones).map(([k, x]) => [k, x.nota, x.fundamento, x.sugerida ?? '', x.corte ?? '', x.fecha]),
   };
 }
@@ -368,7 +378,7 @@ function csv(filas) {
   return '\ufeff' + filas.map(f => f.map(c).join(';')).join('\r\n');
 }
 
-return { HOJAS, LUNES, ETIQUETAS, limpiarDni, leerPersona, validar, desdeTablas, aTablas, claveFila, diferencias, csv, UNIFICADA };
+return { HOJAS, LUNES, ETIQUETAS, DESCUENTOS, limpiarDni, leerPersona, validar, desdeTablas, aTablas, claveFila, diferencias, csv, UNIFICADA };
 })();
 
 M['xlsx.js'] = (() => {
@@ -548,7 +558,7 @@ return { mensaje, pedidoIndividual, pedidoGrupal };
 
 M['scrum.js'] = (() => {
 /** Reglas de Scrum, entregas y ritmo de trabajo. Arma también los datos y textos de los informes. No usa la red. */
-const { SEMANAS } = M['motor.js'];
+const { SEMANAS, calcular, colorNota } = M['motor.js'];
 
 const DURACION = 2;
 const SPRINTS = SEMANAS / DURACION;
@@ -568,7 +578,7 @@ const hayTraba = t => { const x = String(t ?? '').normalize('NFD').replace(/[\u0
 const enlace = (d, e, nombre) => {
   const x = d.presentadas.find(y => y.equipo === e.equipo && y.entrega === nombre);
   const propio = PROPIAS[nombre] ? e[PROPIAS[nombre]] : '';
-  return { enlace: propio || x?.enlace || '', estado: x?.estado || '' };
+  return { enlace: propio || x?.enlace || '', estado: x?.estado || '', presentada: x?.semana ?? null };
 };
 const rolesCompletos = e => !!e.lider && !!e.po && e.lider !== e.po;
 
@@ -632,6 +642,53 @@ function analizar(d, w = d.param.act) {
   }
   return r;
 }
+
+/* ---------- Incumplimientos ---------- */
+
+const sumar = l => l.reduce((a, x) => a + x.puntos, 0);
+/** Qué faltó responder o entregar y cuánto descuenta. Lo justificado por el docente no descuenta. */
+function faltas(d, w = d.param.act) {
+  const p = d.param, a = analizar(d, w), equipos = {}, personas = {}, fin = Math.min(w, p.ini + SEMANAS - 1);
+  const excusa = (quien, que) => d.justificadas.some(x => x.quien === quien && x.que === que);
+  const total = (l, tope) => ({ lista: l, total: Math.min(tope, sumar(l.filter(x => !x.justificada))) });
+  for (const e of d.proyectos) {
+    const gente = d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja'), todos = new Set(d.estudiantes.filter(s => s.equipo === e.equipo).map(s => s.est)), l = [];
+    if (!gente.length) { equipos[e.equipo] = total([], p.zg); continue; }
+    const suma = (que, detalle, puntos) => l.push({ que, detalle, puntos, justificada: excusa(e.equipo, que) });
+    for (const x of a[e.equipo].entregas.lista) {
+      if (x.entrega === 'Equipo Scrum completo') { if (x.semana <= w && !(rolesCompletos(e) && tamanoCorrecto(d, e))) suma(x.entrega, 'sin completar', p.zf); continue; }
+      if (x.vencida) suma(x.entrega, x.enlace ? 'el enlace no se puede abrir' : 'sin presentar', p.zf);
+      else if (x.hecha && x.presentada !== null && x.presentada > x.semana) { const n = x.presentada - x.semana; suma(x.entrega, `${n} ${n === 1 ? 'semana' : 'semanas'} de atraso`, Math.min(p.zx, n * p.zs)); }
+    }
+    equipos[e.equipo] = total(l, p.zg);
+    for (const s of gente) {
+      const m = [], pone = (que, puntos, detalle = 'sin responder') => m.push({ que, detalle, puntos, justificada: excusa(s.est, que) });
+      let tolera = p.zt;
+      for (let k = p.ini; k <= fin; k++) if (!d.semanal.some(x => x.est === s.est && x.semana === k)) {
+        const que = `Avance de la semana ${k}`;
+        if (!excusa(s.est, que) && tolera > 0) { tolera--; pone(que, 0, 'sin responder, dentro de lo tolerado'); } else pone(que, p.za);
+      }
+      if (s.est === e.lider && gente.length > 1) for (let k = p.ini; k <= fin; k++) if (!d.liderazgo.some(x => x.semana === k && todos.has(x.evaluador) && todos.has(x.evaluado))) pone(`Planilla del Scrum Master de la semana ${k}`, p.zm);
+      if (d.eval360.length && gente.length > 1 && !d.eval360.some(x => x.evaluador === s.est)) pone('Evaluación 360 final', p.z3);
+      personas[s.est] = total(m, p.zi);
+    }
+  }
+  return { equipos, personas };
+}
+/** Notas sugeridas con los descuentos aplicados, si están activos. */
+function evaluar(d, w = d.param.act) {
+  const r = calcular(d, w), p = d.param, f = p.pz ? faltas(d, w) : null;
+  for (const e of Object.values(r.equipos)) {
+    e.faltas = f?.equipos[e.equipo] || { lista: [], total: 0 }; e.sinDescuento = e.nota;
+    if (e.nota !== null) { e.nota = Math.max(0, e.nota - e.faltas.total); e.colorNota = colorNota(p, e.nota); }
+    for (const x of e.integrantes) {
+      x.faltas = f?.personas[x.est] || { lista: [], total: 0 }; x.notaGrupal = e.nota;
+      if (x.sugerida !== null) { x.sugerida = Math.max(0, Math.min(10, e.nota * x.factor) - x.faltas.total); x.colorNota = colorNota(p, x.sugerida); }
+    }
+  }
+  return r;
+}
+
 /** Las dos últimas semanas quedaron por debajo de la mitad del ritmo que traía el equipo. */
 function seFreno(semanas) {
   if (semanas.length < 4) return false;
@@ -685,7 +742,7 @@ function textoSeguro(d, texto, datos) {
 
 const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 /** Correo semanal. Los datos salen siempre de la planilla; el texto de la IA se agrega solo si pasó los controles. */
-function armarCorreo(d, datos, est, ia, enlaces) {
+function armarCorreo(d, datos, est, ia, enlaces, pend = null) {
   const s = d.estudiantes.find(x => x.est === est), m = datos.integrantes.find(x => x.codigo === est), q = datos.equipo, l = [`Hola, ${s.nombre || est}:`, ''];
   const grupo = ia && textoSeguro(d, ia.equipo, { ...datos, integrantes: [] }), sigue = ia && textoSeguro(d, ia.siguiente, { ...datos, integrantes: [] }), propio = ia && textoSeguro(d, ia.integrantes.find(x => x.codigo === est)?.mensaje, { semana: datos.semana, sprint: q.sprint, m });
   l.push(`Este es el informe de la semana ${datos.semana}${q.sprint ? `, sprint ${q.sprint}` : ''}.`, '', 'TU EQUIPO');
@@ -699,13 +756,16 @@ function armarCorreo(d, datos, est, ia, enlaces) {
   l.push('', 'TU AVANCE');
   if (propio) l.push(propio);
   l.push(m.commits_semana === null ? '- No pudimos leer tus aportes en GitHub. Pedile al Scrum Master que revise tu usuario y el acceso del docente al repositorio.' : `- En GitHub: ${pl(m.commits_semana, 'commit', 'commits')} y ${pl(m.pr_aprobados_semana, 'PR aprobado', 'PR aprobados')} esta semana.`);
-  l.push(m.avance ? '- Recibimos tu avance semanal.' : '- No recibimos tu avance semanal.', '', 'PARA ESTA SEMANA');
+  l.push(m.avance ? '- Recibimos tu avance semanal.' : '- No recibimos tu avance semanal.');
+  const abre = (t, x) => { const v = (x?.lista || []).filter(y => !y.justificada); if (v.length) l.push(t, ...v.map(y => `- ${y.que}: ${y.detalle}`)); return v.length; };
+  if (pend) { const i = l.push('', 'INCUMPLIMIENTOS HASTA HOY') - 2, n = abre('Tuyos:', pend.propias) + abre('Del equipo:', pend.equipo); if (n) l.push('Descuentan según las reglas acordadas en el curso. Si hubo un motivo o un error, respondé este correo.'); else l.length = i; }
+  l.push('', 'PARA ESTA SEMANA');
   for (const [t, u] of enlaces) l.push(`${t}: ${u}`);
   l.push('', `Este informe se generó de forma automática${propio || grupo ? ', con ayuda de inteligencia artificial' : ''}. Si algo no coincide con lo que hiciste, respondé este correo.`);
   return { texto: l.join('\n'), origen: propio && grupo ? 'Datos e IA' : propio || grupo ? 'Datos e IA, en parte' : 'Datos' };
 }
 
-return { DURACION, SPRINTS, SPRINTS_MINIMOS, ENTREGAS, MINIMO, MAXIMO, ESTADOS, PROPIAS, sprintDe, hayTraba, rolesCompletos, tamanoCorrecto, datosFaltantes, analizar, seFreno, verDni, sinNombres, datosInforme, INSTRUCCIONES, ESQUEMA, textoSeguro, armarCorreo };
+return { DURACION, SPRINTS, SPRINTS_MINIMOS, ENTREGAS, MINIMO, MAXIMO, ESTADOS, PROPIAS, sprintDe, hayTraba, rolesCompletos, tamanoCorrecto, datosFaltantes, analizar, faltas, evaluar, seFreno, verDni, sinNombres, datosInforme, INSTRUCCIONES, ESQUEMA, textoSeguro, armarCorreo };
 })();
 
 M['nube.js'] = (() => {
@@ -745,11 +805,11 @@ return { EN_GOOGLE, llamar, observar, pendiente, leerNube, guardarNube, esperarG
 })();
 
 M['app.js'] = (() => {
-const { calcular, controlar, vacio, SEMANAS } = M['motor.js'];
+const { controlar, vacio, SEMANAS } = M['motor.js'];
 const { abrir, guardar, olvidar, validar, importarPlanilla, leerPersona, limpiarDni, descargar, csv } = M['datos.js'];
 const { contar, limpiarRepo } = M['github.js'];
 const { EN_GOOGLE, llamar, observar, pendiente, leerNube, guardarNube, esperarGuardado } = M['nube.js'];
-const { analizar, datosFaltantes, sinNombres: quitarNombres, verDni, ESTADOS } = M['scrum.js'];
+const { analizar, evaluar, datosFaltantes, sinNombres: quitarNombres, verDni, ESTADOS } = M['scrum.js'];
 const { mensaje, pedidoIndividual, pedidoGrupal } = M['textos.js'];
 
 const $ = s => document.querySelector(s), vista = $('#vista');
@@ -814,7 +874,7 @@ const bienvenida = () => `<h1>Seguí a cada equipo y a cada estudiante</h1>
 const comisiones = () => [...new Set(d.proyectos.map(e => e.comision).filter(Boolean))];
 const deCom = e => !com || e.comision === com;
 const filtro = () => { const c = comisiones(); if (!c.includes(com)) com = ''; return c.length < 2 ? '' : `<label>Comisión<select id="com"><option value="">Todas</option>${c.map(x => `<option ${x === com ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`; };
-const cargando = () => fallo ? `<h1>No se pudo abrir la planilla</h1><p style="margin-top:12px">${esc(fallo)}</p><button class="fuerte" data-a="releer">Reintentar</button>` : '<h1>Abriendo tu planilla…</h1>';
+const cargando = () => fallo ? `<h1>No se pudo abrir la planilla</h1><p style="margin-top:12px">${esc(fallo)}</p>${/PERMISSION_DENIED/.test(fallo) ? '<p>Suele pasar cuando Chrome tiene varias cuentas de Google abiertas. Abrí la planilla en un perfil de Chrome o en una ventana de incógnito donde solo esté tu cuenta.</p>' : ''}<button class="fuerte" data-a="releer">Reintentar</button>` : '<h1>Abriendo tu planilla…</h1>';
 const franja = () => (d.ejemplo ? `<div class="franja"><p><b>Estás viendo datos ficticios.</b> Podés cambiar lo que quieras.</p><button data-a="nuevo">Empezar mi curso</button><button data-a="elegir-xlsx">Traer mi planilla</button></div>` : '');
 
 const pasos = () => `<div class="pasos"><button data-a="sem" data-v="-1" aria-label="Semana anterior" ${ver <= d.param.ini ? 'disabled' : ''}>‹</button><button data-a="sem" data-v="1" aria-label="Semana siguiente" ${ver >= d.param.ini + SEMANAS - 1 ? 'disabled' : ''}>›</button></div>`;
@@ -829,7 +889,7 @@ const verAlertas = id => { const l = d.alertas.map((x, i) => [x, i]).filter(x =>
 function pSemana() {
   if (!d.proyectos.length && EN_GOOGLE) return `<h1>Tu planilla está lista</h1><p style="margin-top:12px">Falta traer los equipos.</p><a class="boton fuerte" href="#/cargar/archivos">Traer equipos</a>`;
   if (!d.proyectos.length) return `${franja()}<h1>Tu curso está vacío</h1><p style="margin-top:12px">Empezá por los equipos y sus integrantes. Podés pegar la lista desde una planilla.</p><a class="boton fuerte" href="#/cargar/equipos">Agregar equipos</a>`;
-  const f0 = filtro(), r = calcular(d, ver), eq = Object.values(r.equipos).filter(deCom), mirar = Object.values(r.estudiantes).filter(x => x.estado !== 'Verde' && x.equipo && x.rol !== 'Baja' && deCom(r.equipos[x.equipo] || {})).sort((a, b) => orden[a.estado] - orden[b.estado] || a.equipo.localeCompare(b.equipo) || porNombre(a, b));
+  const f0 = filtro(), r = evaluar(d, ver), eq = Object.values(r.equipos).filter(deCom), mirar = Object.values(r.estudiantes).filter(x => x.estado !== 'Verde' && x.equipo && x.rol !== 'Baja' && deCom(r.equipos[x.equipo] || {})).sort((a, b) => orden[a.estado] - orden[b.estado] || a.equipo.localeCompare(b.equipo) || porNombre(a, b));
   const f = fecha(ver), act = d.param.act, a = conScrum() ? analizar(d, ver) : {};
   return `${franja()}<div class="cab"><div><h1>Semana ${ver}</h1><p class="suave" style="margin:4px 0 0">${nube?.materia ? esc(nube.materia) + '. ' : ''}${f ? 'Desde el lunes ' + dia(f) + '. ' : ''}${ver === act ? 'Es la semana actual del curso.' : `La semana actual es la ${act}.`}</p></div>${f0}${pasos()}
 ${ver !== act ? `<button data-a="fijar">Marcarla como actual</button>` : `<a class="boton" href="#/cargar/semana">Cargar la semana</a>`}</div>
@@ -861,8 +921,12 @@ ${sp.length ? `<div class="desliza"><table><thead><tr><th scope="col">Sprint</th
 <section><h2>Entregas, ${x.entregas.hechas} de ${x.entregas.total}</h2><ul class="lista tareas">${x.entregas.lista.map(y => `<li><span>${enlazar(y.enlace, y.entrega)}<br><span class="suave">Semana ${y.semana}</span></span><b class="${y.vencida ? 'peligro' : ''}">${y.hecha ? 'Hecha' : y.vencida ? 'Vencida' : 'Pendiente'}${/abre|permiso/i.test(y.estado) && y.estado !== 'Abre' ? ': ' + esc(y.estado.toLowerCase()) : ''}</b></li>`).join('')}</ul></section>
 <section><h2>Reparto de los aportes</h2>${alerta.map(y => `<p>${esc(y)}</p>`).join('')}<div class="desliza"><table><thead><tr><th scope="col">Estudiante</th><th scope="col" class="izq">Commits</th><th scope="col">Días con commits</th><th scope="col">PR abiertos</th><th scope="col">PR aprobados</th><th scope="col">Revisiones hechas</th></tr></thead><tbody>${[...m].sort((a, b) => b.commits - a.commits).map(y => { const g = d.github.filter(z => z.est === y.est && z.semana <= ver), t = k => (g.some(z => z[k] !== null) ? g.reduce((a, z) => a + (z[k] || 0), 0) : '—'); return `<tr><td class="quien">${esc(nom(y.est))}</td><td class="izq"><span class="barrita" style="width:${Math.round(y.commits / max * 110)}px"></span> ${y.commits}</td><td>${t('dias')}</td><td>${t('abiertos')}</td><td>${y.pr}</td><td>${t('revisiones')}</td></tr>`; }).join('')}</tbody></table></div></section>`;
 }
+function verFaltas(quien, f) {
+  if (!d.param.pz) return '';
+  return `<section><h2>Incumplimientos${f.lista.length ? `, descuentan ${nf(f.total)}` : ''}</h2>${f.lista.length ? `<p class="suave">Marcá «Justificada» si hubo un motivo. No hace falta escribirlo.</p><ul class="lista tareas">${f.lista.map(x => `<li><span>${esc(x.que)}<br><span class="suave">${esc(x.detalle)}</span></span><span class="fila"><b>${x.justificada || !x.puntos ? '—' : '−' + nf(x.puntos)}</b><label class="tilde"><input type="checkbox" data-c="justificar" data-v="${esc(quien)}" data-q="${esc(x.que)}" ${x.justificada ? 'checked' : ''}>Justificada</label></span></li>`).join('')}</ul>` : '<p>No hay.</p>'}</section>`;
+}
 function pEquipo(id) {
-  const r = calcular(d, ver), e = r.equipos[id];
+  const r = evaluar(d, ver), e = r.equipos[id];
   if (!e) return noEsta('ese equipo');
   const links = [['Repositorio', e.repo ? 'https:/\/github.com/' + limpiarRepo(e.repo) : ''], ['Tablero Kanban', e.tablero], ['Prototipos', e.diseno], ['Aplicación', e.produccion]].filter(x => url(x[1]));
   return `<a class="volver" href="#/semana">‹ Semana ${ver}</a><div class="cab">${luz(e.estado, 'g')}<div><h1>${esc(id)}</h1><p class="suave" style="margin:4px 0 0">${esc(e.proyecto)}${e.comision ? ' · ' + esc(e.comision) : ''} · Scrum Master: ${esc(e.lider ? nom(e.lider) : 'falta')}${conScrum() ? ' · Product Owner: ' + esc(e.po ? nom(e.po) : 'falta') : ''}</p></div>${pasos()}</div>
@@ -870,9 +934,10 @@ ${e.resumen ? `<p style="margin-top:12px">${esc(e.resumen)}</p>` : ''}${links.le
 <section><h2>Integrantes</h2>${e.integrantes.length ? historia(e.integrantes, 'Estudiante') : '<p>Todavía no hay integrantes. <a href="#/cargar/equipos">Agregalos</a>.</p>'}
 <p class="fila" style="margin-top:16px"><button data-a="ia-equipo" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button><a class="boton" href="${ruta('cargar', 'pares', id)}">Cargar evaluación 360</a></p></section>
 ${conScrum() ? verScrum(id, e.integrantes) : ''}
+${verFaltas(id, e.faltas)}
 <section><h2>Nota grupal</h2><p class="suave">La colaboración sale de los aportes hasta la semana ${ver}. Las otras cuatro partes las ponés vos.</p>
 <form class="campos" data-f="notas" data-v="${esc(id)}">${[['tecnica', 'Técnica', 4], ['gestion', 'Gestión', 2], ['reflexion', 'Reflexión', 0.5], ['defensa', 'Defensa', 1]].map(([k, t, m]) => `<label>${t} <small>de 0 a ${nf(m, m % 1 ? 1 : 0)}</small><input inputmode="decimal" name="${k}" data-m="${m}" value="${e[k] === null ? '' : String(e[k]).replace('.', ',')}"></label>`).join('')}</form>
-<dl class="datos"><div><dt>Colaboración, de 0 a 2,5</dt><dd id="ng-c">${nf(e.colaboracion)}</dd></div><div><dt>Nota grupal sugerida</dt><dd id="ng">${nf(e.nota)}</dd></div></dl>
+<dl class="datos"><div><dt>Colaboración, de 0 a 2,5</dt><dd id="ng-c">${nf(e.colaboracion)}</dd></div>${e.faltas.total ? `<div><dt>Descuento por entregas</dt><dd>−${nf(e.faltas.total)}</dd></div>` : ''}<div><dt>Nota grupal sugerida</dt><dd id="ng">${nf(e.nota)}</dd></div></dl>
 <p class="suave" id="ng-t" style="margin-top:8px">${faltaGrupal(e)}</p></section>`;
 }
 const faltaGrupal = e => (e.nota !== null ? '' : e.pendientes ? 'Hay integrantes con datos pendientes. Mientras falten, no se sugiere una nota.' : 'Falta completar alguna de las partes.');
@@ -885,7 +950,7 @@ function fichaPersona(x) {
 }
 
 function pPersona(id) {
-  const x = calcular(d, ver).estudiantes[id];
+  const x = evaluar(d, ver).estudiantes[id];
   if (!x) return noEsta('ese estudiante');
   const s = ficha(id), p = d.param, inf = d.semanal.filter(i => i.est === id && i.semana <= ver).sort((a, b) => b.semana - a.semana), dec = d.decisiones[id];
   const filas = [['Evaluación de pares', p.pP, x.pares, x.evaluaciones + ' evaluaciones'], ['Contribución', p.pG, x.contribucion, `${x.commits} commits, ${x.pr} PR`], ['Reparto del esfuerzo', p.pE, x.esfuerzo, x.esfuerzoPct === null ? '' : `le asignan ${nf(x.esfuerzoPct, 0)} de 100`], ['Liderazgo', p.pL, x.lider, x.lider === null ? 'su peso se reparte' : '']];
@@ -896,15 +961,16 @@ ${verAlertas(id)}
 <section><h2>Últimos informes</h2>${inf.slice(0, 3).map(i => `<blockquote><b>Semana ${i.semana}</b><br>${esc(i.hice || 'Entregado, sin detalle.')}${i.bloqueo ? `<br><b>Bloqueo:</b> ${esc(i.detalle || 'sin detalle')}` : ''}${i.proximo ? `<br>Próximo paso: ${esc(i.proximo)}` : ''}${url(i.enlace) ? `<br><a href="${esc(url(i.enlace))}" target="_blank" rel="noopener noreferrer">Ver evidencia</a>` : ''}</blockquote>`).join('') || '<p class="suave">Todavía no hay informes.</p>'}</section>
 <section><h2>Acercarse</h2><p class="suave">Leé el mensaje y cambialo antes de enviarlo.</p><textarea id="msj" aria-label="Mensaje">${esc(mensaje(x.motivo, s.nombre))}</textarea>
 <p class="fila" style="margin-top:10px"><button data-a="correo" data-v="${esc(id)}">Abrir en el correo</button><button data-a="copiar-msj">Copiar mensaje</button><button data-a="ia-persona" data-v="${esc(id)}">Copiar ficha para un asistente de IA</button></p><p class="suave" style="margin-top:10px">La ficha lleva el código en lugar del nombre y el DNI. Revisala antes de pegarla.</p></section>
+${verFaltas(id, x.faltas || { lista: [], total: 0 })}
 <section><h2>Nota individual</h2><p class="suave">Con los datos hasta la semana ${ver}.${x.revisar ? ` <b>${esc(x.revisar)}.</b>` : ''}</p>
 <div class="cuenta"><div class="desliza" style="margin:0"><table><thead><tr><th scope="col">Componente</th><th scope="col">Peso</th><th scope="col">Valor, de 1 a 5</th><th scope="col" class="izq">Detalle</th></tr></thead><tbody>${filas.map(f => `<tr><td>${f[0]}</td><td>${pct(f[1])}</td><td>${nf(f[2])}</td><td class="izq">${esc(f[3])}</td></tr>`).join('')}</tbody></table></div>
-<p style="margin:14px 0 0">${x.sugerida === null ? 'No hay nota sugerida: falta algún dato.' : `Puntaje ${nf(x.puntaje)} → factor ${nf(x.factor)}. Nota grupal ${nf(x.notaGrupal)} × ${nf(x.factor)} = <b style="font-size:1.375rem">${nf(x.sugerida)}</b> sugerida.`}</p></div>
+<p style="margin:14px 0 0">${x.sugerida === null ? 'No hay nota sugerida: falta algún dato.' : `Puntaje ${nf(x.puntaje)} → factor ${nf(x.factor)}. Nota grupal ${nf(x.notaGrupal)} × ${nf(x.factor)}${x.faltas.total ? ` − ${nf(x.faltas.total)} por incumplimientos` : ''} = <b style="font-size:1.375rem">${nf(x.sugerida)}</b> sugerida.`}</p></div>
 <form class="campos" data-f="decision" data-v="${esc(id)}" style="margin-top:16px"><label>Tu nota <small>de 0 a 10</small><input inputmode="decimal" name="nota" value="${dec ? String(dec.nota).replace('.', ',') : ''}"></label><label style="grid-column:span 2">Fundamento <small>obligatorio si cambia la sugerida</small><input name="fundamento" value="${esc(dec?.fundamento || '')}"></label><button class="fuerte">Registrar decisión</button></form>
 ${dec ? `<p class="suave" style="margin-top:8px">Registrada el ${esc(dec.fecha.split('-').reverse().join('/'))}, con datos hasta la semana ${dec.corte}. <button data-a="quitar-dec" data-v="${esc(id)}">Quitar</button></p>` : ''}</section>`;
 }
 
 function pCierre() {
-  const f0 = filtro(), r = calcular(d, ver), eq = Object.values(r.equipos).filter(deCom), m = eq.flatMap(e => e.integrantes);
+  const f0 = filtro(), r = evaluar(d, ver), eq = Object.values(r.equipos).filter(deCom), m = eq.flatMap(e => e.integrantes);
   const listas = m.filter(x => d.decisiones[x.est]).length;
   return `${franja()}<div class="cab"><div><h1>Cierre</h1><p class="suave" style="margin:4px 0 0">Con datos hasta la semana ${ver}. ${listas} de ${m.length} notas decididas.</p></div>${f0}${pasos()}<button data-a="csv" ${m.length ? '' : 'disabled'}>Descargar notas</button></div>
 ${eq.map(e => `<section><h2>${luz(e.colorNota, 'c')} <a href="${ruta('equipo', e.equipo)}">${esc(e.equipo)}</a></h2><p class="suave">Nota grupal sugerida: <b>${nf(e.nota)}</b>. ${faltaGrupal(e)}</p>${e.integrantes.length ? `<div class="desliza"><table><thead><tr><th scope="col">Estudiante</th><th scope="col">DNI</th><th scope="col">Contribución</th><th scope="col">Pares</th><th scope="col">Esfuerzo</th><th scope="col">Liderazgo</th><th scope="col">Factor</th><th scope="col">Sugerida</th><th scope="col">Decidida</th><th scope="col" class="izq">Para revisar</th></tr></thead><tbody>${[...e.integrantes].sort(porNombre).map(x => `<tr><td class="quien">${luz(x.colorNota, 'c')} <a href="${ruta('estudiante', x.est)}">${esc(nom(x.est))}</a></td><td>${esc(verDni(ficha(x.est).dni))}</td><td>${nf(x.contribucion, 1)}</td><td>${nf(x.pares, 1)}</td><td>${nf(x.esfuerzo, 1)}</td><td>${nf(x.lider, 1)}</td><td>${nf(x.factor)}</td><td>${nf(x.sugerida)}</td><td><b>${nf(d.decisiones[x.est]?.nota)}</b></td><td class="izq">${esc(x.revisar)}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`).join('') || '<p style="margin-top:20px">Todavía no hay equipos.</p>'}`;
@@ -985,11 +1051,12 @@ const CAMPOS = [['Calendario', [['ini', 'Primera semana con código', 1, 40], ['
   ['Metas por integrante y semana', [['mc', 'Commits válidos', 0.1, 50], ['mp', 'PR aprobados', 0.1, 20], ['wc', 'Peso de los commits, en %', 0, 1, 1], ['wp', 'Peso de los PR, en %', 0, 1, 1]]],
   ['Semáforo semanal', [['uv', 'Verde desde, en %', 0, 1, 1], ['ur', 'Rojo por debajo de, en %', 0, 1, 1], ['lb', 'Puntaje de liderazgo que pide mirar', 1, 5]]],
   ['Nota individual', [['pP', 'Peso de los pares, en %', 0, 1, 1], ['pG', 'Peso de la contribución, en %', 0, 1, 1], ['pE', 'Peso del esfuerzo, en %', 0, 1, 1], ['pL', 'Peso del liderazgo, en %', 0, 1, 1], ['me', 'Evaluaciones de pares mínimas', 1, 10], ['fe', 'Factor que pide entrevista', 0.4, 1.05], ['dr', 'Diferencia que pide revisar', 0, 4]]],
+  ['Descuentos por incumplimientos, en puntos', [['pz', 'Aplicar: 1 sí, 0 no', 0, 1], ['za', 'Avance semanal sin responder', 0, 2], ['zt', 'Avances que se toleran', 0, 12], ['zm', 'Planilla del Scrum Master sin responder', 0, 2], ['z3', 'Evaluación 360 sin responder', 0, 5], ['zi', 'Tope individual', 0, 10], ['zs', 'Entrega tarde, por semana', 0, 2], ['zx', 'Tope por entrega tarde', 0, 5], ['zf', 'Entrega sin presentar', 0, 5], ['zg', 'Tope grupal', 0, 10]]],
   ['Color de las notas', [['nv', 'Verde desde', 0, 10], ['na', 'Amarillo desde', 0, 10]]]];
 const pAjustes = () => `<h1>Ajustes</h1><p style="margin-top:12px">Los valores iniciales son ejemplos. Acordalos con el curso y publicalos antes de empezar.</p><p id="aj-av">${avisosPesos()}</p>
 ${CAMPOS.map(([t, c]) => `<section><h2>${t}</h2><div class="campos">${c.map(([k, n, , , q]) => `<label>${n}<input data-c="param" data-v="${k}" ${k === 'lunes' ? 'type="date"' : 'inputmode="decimal"'} value="${k === 'lunes' ? esc(d.param.lunes) : String(q ? Math.round(d.param[k] * 1000) / 10 : d.param[k]).replace('.', ',')}"></label>`).join('')}</div></section>`).join('')}
 ${EN_GOOGLE ? '' : `<section><h2>Instalar</h2>${instalar ? '<button class="fuerte" data-a="instalar">Instalar en este dispositivo</button>' : `<p>${matchMedia('(display-mode: standalone)').matches ? 'Ya la estás usando instalada.' : 'En Android o en la computadora, usá «Instalar aplicación» en el menú del navegador. En iPhone, «Compartir» y después «Agregar a inicio».'}</p>`}</section>`}
-<section><h2>Cómo se calcula</h2><p>El semáforo compara los aportes acumulados con la meta. La nota individual es la grupal multiplicada por un factor de 0,40 a 1,05, que surge de pares, contribución, esfuerzo y liderazgo. Si falta un dato, el resultado queda pendiente.</p><p>Está pensada para cursos donde todas las personas programan. Los commits indican actividad, no calidad: por eso la decisión y su fundamento quedan a tu cargo.</p></section>
+<section><h2>Cómo se calcula</h2><p>El semáforo compara los aportes acumulados con la meta. La nota individual es la grupal multiplicada por un factor de 0,40 a 1,05, que surge de pares, contribución, esfuerzo y liderazgo. Los incumplimientos sin justificar restan puntos, con un tope. Si falta un dato, el resultado queda pendiente.</p><p>Está pensada para cursos donde todas las personas programan. Los commits indican actividad, no calidad: por eso la decisión y su fundamento quedan a tu cargo.</p></section>
 ${EN_GOOGLE ? '' : `<section><h2>Datos</h2><p>Están solo en este dispositivo e incluyen nombres y DNI. Si borrás los datos del navegador, se pierden.</p><p class="fila"><button data-a="respaldo">Descargar respaldo</button><button class="peligro" data-a="borrar-todo">Borrar todo</button></p></section>`}`;
 const avisosPesos = () => controlar(d).filter(x => /pesos/.test(x)).map(x => `<b>${esc(x)}</b>`).join(' ');
 
@@ -1046,8 +1113,8 @@ const acciones = {
   'elegir-xlsx': () => archivo('xlsx'), 'elegir-json': () => archivo('json'),
   sem(v) { ver = limita(ver + Number(v), d.param.ini, d.param.ini + SEMANAS - 1); pintar(); (vista.querySelector(`[data-a=sem][data-v="${v}"]:not(:disabled)`) || vista.querySelector('[data-a=sem]:not(:disabled)'))?.focus(); },
   fijar() { d.param.act = ver; salvar(); pintar(); avisar(`La semana actual es la ${ver}.`); },
-  'ia-equipo': v => copiar(pedidoGrupal(sinNombres(fichaEquipo(calcular(d, ver).equipos[v])))),
-  'ia-persona': v => copiar(pedidoIndividual(sinNombres(fichaPersona(calcular(d, ver).estudiantes[v])))),
+  'ia-equipo': v => copiar(pedidoGrupal(sinNombres(fichaEquipo(evaluar(d, ver).equipos[v])))),
+  'ia-persona': v => copiar(pedidoIndividual(sinNombres(fichaPersona(evaluar(d, ver).estudiantes[v])))),
   'copiar-msj': () => copiar($('#msj').value),
   correo(v) { const a = document.createElement('a'); a.target = '_blank'; a.href = 'mailto:' + encodeURIComponent(ficha(v).correo || '').replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Tu proyecto') + '&body=' + encodeURIComponent($('#msj').value); a.click(); },
   'quitar-dec'(v) { const x = d.decisiones[v]; delete d.decisiones[v]; salvar(); pintar(); avisar('Decisión quitada.', 'Deshacer', () => { d.decisiones[v] = x; salvar(); pintar(); }); },
@@ -1057,7 +1124,7 @@ const acciones = {
   'borrar-todo'() { if (!confirm('¿Borrar todos los datos de este dispositivo? Conviene descargar antes un respaldo.')) return; const x = d; olvidar(); d = null; location.hash = ''; pintar(); avisar('Se borraron los datos.', 'Deshacer', () => { d = x; ver = d.param.act; salvar(); pintar(); }); },
   async instalar() { instalar?.prompt(); await instalar?.userChoice; instalar = null; pintar(); },
   csv() {
-    const r = calcular(d, ver), f = [['equipo', 'apellido', 'nombre', 'dni', 'codigo', 'nota_grupal_sugerida', 'factor', 'nota_individual_sugerida', 'nota_decidida', 'fundamento', 'para_revisar', 'datos_hasta_semana', 'fecha_decision']];
+    const r = evaluar(d, ver), f = [['equipo', 'apellido', 'nombre', 'dni', 'codigo', 'nota_grupal_sugerida', 'factor', 'nota_individual_sugerida', 'nota_decidida', 'fundamento', 'para_revisar', 'datos_hasta_semana', 'fecha_decision']];
     for (const x of Object.values(r.estudiantes).sort((a, b) => a.equipo.localeCompare(b.equipo) || porNombre(a, b))) { const k = d.decisiones[x.est], s = ficha(x.est); f.push([x.equipo, s.apellido, s.nombre, s.dni, x.est, x.notaGrupal, x.factor, x.sugerida, k?.nota, k?.fundamento, x.revisar, ver, k?.fecha]); }
     descargar(`notas-semana-${ver}.csv`, csv(f), 'text/csv');
   },
@@ -1128,9 +1195,14 @@ vista.addEventListener('change', e => {
   if (t.closest('[data-f=notas]')) {
     const k = limita(leerNum(t.value), 0, Number(t.dataset.m)); t.value = k === null ? '' : String(k).replace('.', ',');
     d.proyectos.find(x => x.equipo === t.form.dataset.v)[t.name] = k; salvar();
-    const q = calcular(d, ver).equipos[t.form.dataset.v]; $('#ng').textContent = nf(q.nota); $('#ng-t').textContent = faltaGrupal(q); return;
+    const q = evaluar(d, ver).equipos[t.form.dataset.v]; $('#ng').textContent = nf(q.nota); $('#ng-t').textContent = faltaGrupal(q); return;
   }
   if (!c) return;
+  if (c === 'justificar') {
+    d.justificadas = d.justificadas.filter(x => x.quien !== v || x.que !== t.dataset.q);
+    if (t.checked) d.justificadas.push({ quien: v, que: t.dataset.q });
+    salvar(); return pintar(`[data-q="${CSS.escape(t.dataset.q)}"]`);
+  }
   if (c === 'alerta-nota') d.alertas[v].nota = t.value.trim();
   if (c === 'alerta-estado') {
     const x = d.alertas[v], s = ficha(x.est), e = d.proyectos.find(y => y.equipo === x.equipo);
@@ -1152,7 +1224,7 @@ vista.addEventListener('change', e => {
       d.param.lunes = t.value;
     } else {
       let k = leerNum(t.value);
-      if (k !== null) { k = limita(def[4] ? k / 100 : k, def[2], def[3]); if (['ini', 'act', 'me'].includes(v)) k = Math.round(k); d.param[v] = k; }
+      if (k !== null) { k = limita(def[4] ? k / 100 : k, def[2], def[3]); if (['ini', 'act', 'me', 'pz', 'zt'].includes(v)) k = Math.round(k); d.param[v] = k; }
       if (v === 'ini' || v === 'act') { d.param.act = limita(d.param.act, d.param.ini, d.param.ini + SEMANAS - 1); ver = d.param.act; for (const z of ['ini', 'act']) vista.querySelector(`[data-v=${z}]`).value = d.param[z]; }
       else t.value = String(def[4] ? Math.round(d.param[v] * 1000) / 10 : d.param[v]).replace('.', ',');
     }
@@ -1269,7 +1341,7 @@ vista.addEventListener('submit', e => {
     salvar(); avisar(`Respuesta de ${nom(evSel)} guardada.`);
   }
   if (t === 'decision') {
-    const k = calcular(d, ver).estudiantes[v], nota = leerNum(x.nota), fu = x.fundamento.trim();
+    const k = evaluar(d, ver).estudiantes[v], nota = leerNum(x.nota), fu = x.fundamento.trim();
     if (nota === null || nota < 0 || nota > 10) return avisar('Escribí una nota de 0 a 10.');
     if (!fu && (k.sugerida === null || Math.abs(nota - k.sugerida) >= 0.005 && Math.abs(nota - Math.round(k.sugerida * 100) / 100) >= 0.005)) return avisar('La nota es distinta de la sugerida. Escribí el fundamento.');
     d.decisiones[v] = { nota, fundamento: fu, sugerida: k.sugerida, corte: ver, fecha: hoy() }; salvar(); pintar(); avisar(`Decisión registrada para ${nom(v)}.`);

@@ -35,7 +35,7 @@ function controlarEnlaces_(d) {
     try {
       const r = UrlFetchApp.fetch(x.enlace, { muteHttpExceptions: true, followRedirects: false }), k = r.getResponseCode(), h = r.getHeaders(), a = String(h.Location || h.location || '');
       x.estado = /accounts\.google\.com|\/login|\/signin/i.test(a) || k === 401 ? 'Sin permiso' : k === 404 || k === 410 ? 'No abre' : k < 400 ? 'Abre' : 'Sin comprobar';
-    } catch (err) { x.estado = 'No abre'; }
+    } catch (err) { x.estado = /DNS|URL|direcci|v[áa]lid/i.test(err.message || '') ? 'No abre' : 'Sin comprobar'; } // una falla de la red no es un incumplimiento
   });
 }
 
@@ -84,14 +84,14 @@ function generarInformes() {
 }
 function seguirInformes() {
   quitarActivador_('seguirInformes');
-  const p = propiedades_(), cola = JSON.parse(p.getProperty('COLA_INFORMES') || '[]'), w = Number(p.getProperty('SEMANA_INFORMES')), inicio = Date.now(), d = datos_(), r = calcular(d, w), a = analizar(d, w), enlaces = precargador_(d), materia = materia_();
+  const p = propiedades_(), cola = JSON.parse(p.getProperty('COLA_INFORMES') || '[]'), w = Number(p.getProperty('SEMANA_INFORMES')), inicio = Date.now(), d = datos_(), r = calcular(d, w), a = analizar(d, w), enlaces = precargador_(d), materia = materia_(), pend = d.param.pz ? faltas(d, w) : null;
   const hechos = {}; filasInformes_().forEach(f => { hechos[f[0] + '|' + f[1]] = true; });
   let nuevos = 0;
   while (cola.length && Date.now() - inicio < LIMITE_MS - 60000) {
     const tanda = cola.splice(0, 5).filter(e => r.equipos[e] && r.equipos[e].integrantes.length), datos = tanda.map(e => datosInforme(d, r, a, e, w)), textos = pedirTextos_(datos), filas = [];
     tanda.forEach((e, i) => r.equipos[e].integrantes.forEach(m => {
       if (hechos[w + '|' + m.est]) return; // nunca se envía dos veces el mismo informe
-      const s = d.estudiantes.find(x => x.est === m.est), c = armarCorreo(d, datos[i], m.est, textos[i], enlaces(s));
+      const s = d.estudiantes.find(x => x.est === m.est), c = armarCorreo(d, datos[i], m.est, textos[i], enlaces(s), pend && { propias: pend.personas[m.est], equipo: pend.equipos[e] });
       filas.push([w, m.est, 'Informe de la semana ' + w + ' · ' + (r.equipos[e].proyecto || e) + (materia ? ' · ' + materia : ''), c.texto, c.origen, !s.correo ? 'Sin correo' : activos_() ? 'Pendiente' : 'Prueba', new Date()]);
     }));
     if (filas.length) { const h = hojaInformes_(), n = h.getLastRow() + 1; if (h.getMaxRows() < n + filas.length) h.insertRowsAfter(h.getMaxRows(), filas.length + 1); h.getRange(n, 1, filas.length, COL_INFORMES.length).setValues(filas.map(f => f.map(celda_))); nuevos += filas.length; }

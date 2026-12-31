@@ -8,9 +8,9 @@
  *
  * La planilla tendrá nombres, DNI y notas: no la compartas con estudiantes.
  * ========================================================================== */
-const { HOJAS, ETIQUETAS, LUNES, UNIFICADA, desdeTablas, aTablas, diferencias, claveFila, limpiarDni } = M['tablas.js'];
+const { HOJAS, ETIQUETAS, DESCUENTOS, LUNES, UNIFICADA, desdeTablas, aTablas, diferencias, claveFila, limpiarDni } = M['tablas.js'];
 const { calcular, PARAMETROS, SEMANAS } = M['motor.js'];
-const { analizar, hayTraba, datosInforme, armarCorreo, INSTRUCCIONES, ESQUEMA, ENTREGAS, SPRINTS, MINIMO, PROPIAS, datosFaltantes, sprintDe } = M['scrum.js'];
+const { analizar, hayTraba, datosInforme, armarCorreo, INSTRUCCIONES, ESQUEMA, ENTREGAS, SPRINTS, MINIMO, PROPIAS, evaluar, faltas, datosFaltantes, sprintDe } = M['scrum.js'];
 const { leerUnificada, combinar } = M['unificada.js'];
 const { limpiarRepo } = M['github.js'];
 const MAX_RAMAS = 30, LIMITE_MS = 240000;
@@ -113,6 +113,10 @@ function preparar_() {
     q.col.forEach((_, i) => { if (q.numeros.indexOf(i) < 0) h.getRange(2, i + 1, h.getMaxRows() - 1, 1).setNumberFormat('@'); });
     if (n === 'Entregas') h.getRange(2, 1, ENTREGAS.length, 2).setValues(ENTREGAS);
   });
+  // Reglas de descuento: quedan activas en las planillas de Google y se cambian en Ajustes
+  const ya = {}; hoja_('Parametros').getDataRange().getValues().forEach(x => { ya[x[0]] = true; });
+  const faltan = DESCUENTOS.filter(x => !ya[x[1]]).map(x => [x[1], x[0] === 'pz' ? 1 : PARAMETROS[x[0]]]);
+  if (faltan.length) aplicar_({ Parametros: { poner: faltan, quitar: [] } });
   // Lista de entregas de la primera versión: se reemplaza solo si nadie la usó
   const he = hoja_('Entregas'), viejas = he.getLastRow() > 1 ? he.getRange(2, 1, he.getLastRow() - 1, 1).getValues().map(x => x[0]) : [];
   if (viejas.indexOf('Product Backlog') >= 0 && hoja_('Entregas_equipo').getLastRow() < 2) {
@@ -173,15 +177,18 @@ function conTurno_(f) {
 
 const COLOR = { Verde: '#cdeed8', Amarillo: '#ffefb3', Rojo: '#ffd2cd', Pendiente: '#e6eae7' };
 function resultados_() {
-  const d = datos_(), r = calcular(d), a = analizar(d), ficha = {}, equ = [];
+  const d = datos_(), r = evaluar(d), a = analizar(d), inc = [], ficha = {}, equ = [];
   d.estudiantes.forEach(s => { ficha[s.est] = s; });
   const x2 = v => (v === null || v === undefined || v === '' ? '' : Math.round(v * 100) / 100), sem = [], cie = [];
   Object.values(r.equipos).forEach(e => e.integrantes.forEach(x => {
     const s = ficha[x.est], k = d.decisiones[x.est], quien = [e.comision, e.equipo, e.proyecto, x.est, s.apellido, s.nombre];
+    x.faltas.lista.forEach(y => inc.push({ f: [e.equipo, s.apellido, s.nombre, y.que, y.detalle, y.puntos, y.justificada ? 'Sí' : ''] }));
     sem.push({ c: x.estado, f: quien.concat([x.estado, x.motivo, x.commits, x.pr, x.filas.filter(y => y.informe).length, x2(x.cumplimiento)]) });
-    cie.push({ c: x.colorNota, f: quien.concat([s.dni, x2(e.nota), x2(x.factor), x2(x.sugerida), k ? k.nota : '', k ? k.fundamento : '', x.revisar || '']) });
+    cie.push({ c: x.colorNota, f: quien.concat([s.dni, x2(e.nota), x2(x.factor), x2(x.sugerida), k ? k.nota : '', k ? k.fundamento : '', x.revisar || '', x2(e.faltas.total), x2(x.faltas.total)]) });
   }));
   Object.values(r.equipos).forEach(e => { const q = a[e.equipo]; equ.push({ c: q.scrum.estado, f: [e.comision, e.equipo, e.proyecto, q.sprint, q.scrum.estado, x2(q.scrum.puntos), q.scrum.cerrados, q.entregas.hechas + ' de ' + q.entregas.total, q.entregas.vencidas.join(', '), x2(q.reparto.top), q.frenado ? 'Sí' : '', q.falta.join(', ')] }); });
+  Object.values(r.equipos).forEach(e => e.faltas.lista.forEach(y => inc.push({ f: [e.equipo, 'Todo el equipo', '', y.que, y.detalle, y.puntos, y.justificada ? 'Sí' : ''] })));
+  tablero_('Incumplimientos', ['equipo', 'apellido', 'nombre', 'que_falto', 'detalle', 'descuento', 'justificada'], inc, 0);
   tablero_('Equipos', ['comision', 'equipo', 'proyecto', 'sprint', 'scrum', 'cumplimiento_scrum', 'sprints_cerrados', 'entregas', 'vencidas', 'mayor_concentracion', 'se_freno', 'falta_para_cerrar'], equ, 5);
   // Una fila por estudiante, con todos los datos pedidos
   const uni = [];
@@ -189,7 +196,7 @@ function resultados_() {
   tablero_('Unificada', ['apellido', 'nombre', 'dni', 'mail', 'usuario_github', 'comision', 'equipo', 'nombre_aplicacion', 'resumen_aplicacion', 'rol', 'github', 'tablero_kanban', 'requerimientos', 'prototipos', 'descarga_o_produccion'], uni, 0, 3);
   const base = ['comision', 'equipo', 'proyecto', 'codigo', 'apellido', 'nombre'];
   tablero_('Semaforo', base.concat(['estado', 'motivo', 'commits', 'pr_aprobados', 'informes', 'cumplimiento']), sem, 7);
-  tablero_('Cierre', base.concat(['dni', 'nota_grupal', 'factor', 'nota_sugerida', 'nota_decidida', 'fundamento', 'para_revisar']), cie, 10, 7);
+  tablero_('Cierre', base.concat(['dni', 'nota_grupal', 'factor', 'nota_sugerida', 'nota_decidida', 'fundamento', 'para_revisar', 'descuento_grupal', 'descuento_individual']), cie, 10, 7);
 }
 function tablero_(n, titulos, filas, columna, dni) {
   const libro = SpreadsheetApp.getActive(), h = libro.getSheetByName(n) || libro.insertSheet(n);
@@ -275,7 +282,7 @@ function seguirGithub() {
       if (otras.length) cola.avisos.push(nombre + ': cuentas sin vincular, ' + otras.join(', '));
     } catch (err) {
       cola.avisos.push(nombre + ': ' + (err.message || err));
-      if (repo && !err.cortar) estados.push([nombre, 'Repositorio de GitHub', e.repo, null, 'No abre']);
+      if (e.repo && /no existe|debe escribirse/.test(err.message || '')) estados.push([nombre, 'Repositorio de GitHub', e.repo, null, 'No abre']);
       if (err.cortar) { cola.equipos.forEach(x => cola.avisos.push(x + ': sin leer')); cola.equipos = []; }
     }
     cola.listos++;
