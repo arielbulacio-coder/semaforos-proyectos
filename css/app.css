@@ -13,6 +13,7 @@ p{margin:0 0 .75rem;max-width:66ch}.suave{color:var(--suave);font-size:.9375rem}
 .saltar{position:absolute;left:-999px}.saltar:focus{left:8px;top:8px;background:var(--papel);padding:8px;z-index:9}
 .barra{position:sticky;top:0;z-index:5;background:#17251e;color:#fff;display:flex;align-items:center;gap:24px;padding:0 max(16px,calc((100vw - 1120px)/2));padding-top:env(safe-area-inset-top);min-height:60px}
 .marca{color:#fff;text-decoration:none;font-weight:700;display:flex;gap:10px;align-items:center;min-height:48px}
+#guardado{font-size:.875rem;color:#cfdcd4}
 nav{display:flex;gap:4px;margin-left:auto}
 nav a{color:#cfdcd4;text-decoration:none;padding:0 14px;min-height:60px;display:grid;place-items:center;border-bottom:4px solid transparent;border-top:4px solid transparent}
 nav a[aria-current]{color:#fff;border-bottom-color:#ffcd3c;font-weight:600}
