@@ -12,7 +12,7 @@ Funciona en el celular y en la computadora, se puede instalar y sirve sin conexi
 - **Cierre:** todas las notas en una tabla, con descarga en CSV.
 - **GitHub:** cuenta commits sin fusiones ni bots, y PR integrados que aprobó otra persona.
 - **Archivos:** trae la planilla «Semáforos de proyectos» (`.xlsx`) y guarda respaldos.
-- **IA, optativa:** copia una ficha sin nombres y un pedido listo para pegar en el asistente que uses. La aplicación no envía nada a ninguna IA.
+- **IA, optativa:** copia una ficha con códigos, sin nombres ni DNI, y un pedido listo para pegar en el asistente que uses. La aplicación no envía nada a ninguna IA.
 
 ## Publicarla
 
@@ -25,9 +25,11 @@ No hay que compilar nada ni instalar dependencias.
 ## Privacidad
 
 - Los datos quedan solo en el dispositivo. No hay servidor, cuentas ni estadísticas de uso.
-- Usá códigos en lugar de nombres y guardá la lista de equivalencias en otro lugar.
+- Cada estudiante se identifica con apellido, nombre y DNI. La aplicación le asigna además un código, que une los formularios, la planilla y las fichas para IA.
+- Los datos no están cifrados: usá un dispositivo propio, con clave, y seguí las normas de protección de datos de tu institución.
+- El respaldo y el archivo de notas incluyen nombres, DNI y notas. Guardalos en un lugar privado.
 - La clave de GitHub, si hace falta, se usa mientras la aplicación está abierta y no se guarda.
-- **No subas respaldos ni planillas con datos reales a este repositorio.** El único archivo de datos incluido, `datos/ejemplo.json`, es ficticio.
+- **No subas respaldos ni planillas con datos reales a este repositorio.** El único archivo de datos incluido, `datos/ejemplo.json`, es ficticio: los nombres son inventados y los DNI van del 1 al 23.
 
 ## Cómo se calcula
 
