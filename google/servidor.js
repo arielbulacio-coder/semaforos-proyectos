@@ -10,7 +10,7 @@
  * ========================================================================== */
 const { HOJAS, ETIQUETAS, LUNES, UNIFICADA, desdeTablas, aTablas, diferencias, claveFila, limpiarDni } = M['tablas.js'];
 const { calcular, PARAMETROS, SEMANAS } = M['motor.js'];
-const { analizar, hayTraba, datosInforme, armarCorreo, INSTRUCCIONES, ESQUEMA, ENTREGAS, SPRINTS, sprintDe } = M['scrum.js'];
+const { analizar, hayTraba, datosInforme, armarCorreo, INSTRUCCIONES, ESQUEMA, ENTREGAS, SPRINTS, MINIMO, PROPIAS, datosFaltantes, sprintDe } = M['scrum.js'];
 const { leerUnificada, combinar } = M['unificada.js'];
 const { limpiarRepo } = M['github.js'];
 const MAX_RAMAS = 30, LIMITE_MS = 240000;
@@ -96,6 +96,12 @@ function preparar_() {
     q.col.forEach((_, i) => { if (q.numeros.indexOf(i) < 0) h.getRange(2, i + 1, h.getMaxRows() - 1, 1).setNumberFormat('@'); });
     if (n === 'Entregas') h.getRange(2, 1, ENTREGAS.length, 2).setValues(ENTREGAS);
   });
+  // Lista de entregas de la primera versión: se reemplaza solo si nadie la usó
+  const he = hoja_('Entregas'), viejas = he.getLastRow() > 1 ? he.getRange(2, 1, he.getLastRow() - 1, 1).getValues().map(x => x[0]) : [];
+  if (viejas.indexOf('Product Backlog') >= 0 && hoja_('Entregas_equipo').getLastRow() < 2) {
+    he.getRange(2, 1, viejas.length, 2).clearContent();
+    he.getRange(2, 1, ENTREGAS.length, 2).setValues(ENTREGAS);
+  }
   codigos_();
 }
 function hoja_(n) {
@@ -160,6 +166,10 @@ function resultados_() {
   }));
   Object.values(r.equipos).forEach(e => { const q = a[e.equipo]; equ.push({ c: q.scrum.estado, f: [e.comision, e.equipo, e.proyecto, q.sprint, q.scrum.estado, x2(q.scrum.puntos), q.scrum.cerrados, q.entregas.hechas + ' de ' + q.entregas.total, q.entregas.vencidas.join(', '), x2(q.reparto.top), q.frenado ? 'Sí' : '', q.falta.join(', ')] }); });
   tablero_('Equipos', ['comision', 'equipo', 'proyecto', 'sprint', 'scrum', 'cumplimiento_scrum', 'sprints_cerrados', 'entregas', 'vencidas', 'mayor_concentracion', 'se_freno', 'falta_para_cerrar'], equ, 5);
+  // Una fila por estudiante, con todos los datos pedidos
+  const uni = [];
+  d.proyectos.concat([{ equipo: '', proyecto: '', resumen: '' }]).forEach(e => d.estudiantes.filter(s => s.equipo === e.equipo).forEach(s => uni.push({ f: [s.apellido, s.nombre, s.dni, s.correo, s.usuario, s.comision || e.comision || '', e.equipo, e.proyecto, e.resumen, s.rol, e.repo || '', e.tablero || '', (d.presentadas.find(x => x.equipo === e.equipo && x.entrega === 'Requerimientos') || {}).enlace || '', e.diseno || '', e.produccion || ''] })));
+  tablero_('Unificada', ['apellido', 'nombre', 'dni', 'mail', 'usuario_github', 'comision', 'equipo', 'nombre_aplicacion', 'resumen_aplicacion', 'rol', 'github', 'tablero_kanban', 'requerimientos', 'prototipos', 'descarga_o_produccion'], uni, 0, 3);
   const base = ['comision', 'equipo', 'proyecto', 'codigo', 'apellido', 'nombre'];
   tablero_('Semaforo', base.concat(['estado', 'motivo', 'commits', 'pr_aprobados', 'informes', 'cumplimiento']), sem, 7);
   tablero_('Cierre', base.concat(['dni', 'nota_grupal', 'factor', 'nota_sugerida', 'nota_decidida', 'fundamento', 'para_revisar']), cie, 10, 7);
@@ -173,7 +183,7 @@ function tablero_(n, titulos, filas, columna, dni) {
   if (h.getMaxRows() < filas.length + 1) h.insertRowsAfter(h.getMaxRows(), filas.length + 1 - h.getMaxRows());
   if (dni) h.getRange(2, dni, filas.length, 1).setNumberFormat('@');
   h.getRange(2, 1, filas.length, titulos.length).setValues(filas.map(x => x.f.map(celda_)));
-  h.getRange(2, columna, filas.length, 1).setBackgrounds(filas.map(x => [COLOR[x.c] || COLOR.Pendiente]));
+  if (columna) h.getRange(2, columna, filas.length, 1).setBackgrounds(filas.map(x => [COLOR[x.c] || COLOR.Pendiente]));
 }
 
 /* ---------- Planilla unificada ---------- */
@@ -238,7 +248,7 @@ function seguirGithub() {
     try {
       if (!repo) throw new Error('Falta el repositorio');
       const c = vistos[repo] = vistos[repo] || contar_(repo, desde, hasta);
-      estados.push([nombre, 'Repositorio', e.repo, null, 'Abre']);
+      estados.push([nombre, 'Repositorio de GitHub', e.repo, null, 'Abre']);
       gente.forEach(s => {
         const u = s.usuario.toLowerCase();
         porUsuario[u] = true;
@@ -248,7 +258,7 @@ function seguirGithub() {
       if (otras.length) cola.avisos.push(nombre + ': cuentas sin vincular, ' + otras.join(', '));
     } catch (err) {
       cola.avisos.push(nombre + ': ' + (err.message || err));
-      if (repo && !err.cortar) estados.push([nombre, 'Repositorio', e.repo, null, 'No abre']);
+      if (repo && !err.cortar) estados.push([nombre, 'Repositorio de GitHub', e.repo, null, 'No abre']);
       if (err.cortar) { cola.equipos.forEach(x => cola.avisos.push(x + ': sin leer')); cola.equipos = []; }
     }
     cola.listos++;

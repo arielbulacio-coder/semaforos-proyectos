@@ -1,13 +1,14 @@
 
 /* ---------- Formularios ---------- */
 
-const FORMS = { FORM_EQUIPO: 'Alta del equipo', FORM_AVANCE: 'Avance semanal', FORM_MASTER: 'Planilla del Scrum Master', FORM_ENTREGA: 'Entregas del equipo', FORM_360: 'Evaluación 360 final' };
+const FORMS = { FORM_EQUIPO: 'Alta del equipo', FORM_AVANCE: 'Avance semanal', FORM_MASTER: 'Planilla del Scrum Master', FORM_ENTREGA: 'Entregas del equipo', FORM_ALERTA: 'Aviso al docente', FORM_360: 'Evaluación 360 final' };
 const YO = '¿Quién sos?', EQUIPO = 'Equipo', CUMPLIO = { 'Cumplió': 5, 'En parte': 3, 'No cumplió': 1 };
 const G_LIDER = '¿Cada integrante cumplió lo que acordaron para la semana?', G_360 = ['Cumplió lo que se comprometió a hacer', 'La calidad de su trabajo fue adecuada', 'Se comunicó y ayudó al equipo'], G_ESFUERZO = '¿Cuánto del esfuerzo total hizo cada integrante? Incluite';
 const P_AVANCE = ['¿Qué hiciste desde el último informe? Nombrá la tarea o el PR', '¿Qué vas a hacer esta semana?', '¿Qué te está trabando? Si no hay nada, escribí «nada»'];
 
-const OTROS = [3, 4, 5, 6, 7, 8], U_GITHUB = q => 'Usuario de GitHub: ' + q;
+const OTROS = [3, 4, 5, 6], U_GITHUB = q => 'Usuario de GitHub: ' + q;
 const usuario_ = t => String(t || '').trim().replace(/^@|^https?:[/]{2}(www\.)?github\.com[/]/i, '').replace(/[/].*$/, '');
+const A_QUIEN = '¿Por quién avisás?', A_MOTIVO = '¿Qué pasa?', A_HECHO = '¿Desde cuándo y qué intentó el equipo?';
 const etiqueta_ = s => s.est + ' · ' + ([s.apellido, s.nombre].filter(String).join(', ') || 'sin nombre') + (s.comision ? ' · ' + s.comision : '');
 const etiquetaEquipo_ = e => e.equipo + (e.proyecto ? ' · ' + e.proyecto : '');
 const codigo_ = t => String(t || '').split(' · ')[0].trim();
@@ -22,7 +23,7 @@ function menuFormularios() {
 }
 /** Resume listas y equipos: si cambia, hay que actualizar los formularios. */
 function firma_(d) {
-  const t = JSON.stringify([d.estudiantes.map(s => [etiqueta_(s), s.equipo]), d.proyectos.map(e => [etiquetaEquipo_(e), e.lider]), d.entregas]);
+  const t = JSON.stringify([d.estudiantes.map(s => [etiqueta_(s), s.equipo, s.rol === 'Baja']), d.proyectos.map(e => [etiquetaEquipo_(e), e.lider]), d.entregas]);
   let h = 0;
   for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
   return t.length + '.' + h;
@@ -60,13 +61,13 @@ function crearFormularios_(d) {
 
   const comisiones = d.estudiantes.map(s => s.comision).filter((c, i, l) => c && l.indexOf(c) === i).sort();
   if (comisiones.length) {
-    f = abrir_('FORM_EQUIPO', 'Lo completa solo el Scrum Master, en nombre de todo el equipo. Si algo cambia, enviá otra vez el formulario completo: vale la última respuesta. Scrum Master y Product Owner tienen que ser dos personas distintas.');
+    f = abrir_('FORM_EQUIPO', 'Lo completa solo el Scrum Master, en nombre de todo el equipo. Si algo cambia, enviá otra vez el formulario completo: vale la última respuesta. El equipo tiene entre 4 y 6 integrantes. Scrum Master y Product Owner tienen que ser dos personas distintas.');
     const primera = reiniciar_(f, 'Comisión', comisiones), paginas = comisiones.map(c => {
       const g = gente_(d, s => s.comision === c), h = f.addPageBreakItem().setTitle(c);
-      texto_(f, 'Nombre de la aplicación');
+      texto_(f, 'Nombre de la aplicación'); largo_(f, 'Resumen de la aplicación: qué hace y para quién');
       ['Scrum Master', 'Product Owner'].forEach(q => { lista_(f, q, g); texto_(f, U_GITHUB(q)); });
-      OTROS.forEach(n => { lista_(f, 'Integrante ' + n, g, false); texto_(f, U_GITHUB('integrante ' + n), false); });
-      texto_(f, 'Repositorio de GitHub'); texto_(f, 'Tablero con el Product Backlog');
+      OTROS.forEach(n => { lista_(f, 'Integrante ' + n, g, n <= MINIMO); texto_(f, U_GITHUB('integrante ' + n), n <= MINIMO); });
+      texto_(f, 'Repositorio de GitHub'); texto_(f, 'Tablero Kanban');
       return h;
     });
     paginas.slice(1).forEach(h => h.setGoToPage(enviar));
@@ -78,10 +79,23 @@ function crearFormularios_(d) {
     if (f.getItems().length) { f.getItems()[0].asListItem().setChoiceValues(equipos.map(etiquetaEquipo_)); f.getItems()[1].asListItem().setChoiceValues(d.entregas.map(x => x.entrega).filter(x => x !== 'Equipo Scrum completo')); }
     else { lista_(f, EQUIPO, equipos.map(etiquetaEquipo_)); lista_(f, 'Entrega', d.entregas.map(x => x.entrega).filter(x => x !== 'Equipo Scrum completo')); texto_(f, 'Enlace').setValidation(FormApp.createTextValidation().requireTextIsUrl().build()); }
 
+    f = abrir_('FORM_ALERTA', 'Para avisar que alguien abandonó o no participa. Lo completa el Scrum Master; si es quien falta, lo completa el Product Owner. Solo lo ve el docente, que va a hablar con esa persona antes de decidir algo. Contá hechos, sin opiniones ni datos de salud o de la vida privada.');
+    const quienes = reiniciar_(f, EQUIPO, equipos.map(etiquetaEquipo_)), hojas = equipos.map(e => {
+      const h = f.addPageBreakItem().setTitle(etiquetaEquipo_(e));
+      lista_(f, A_QUIEN, gente_(d, s => s.equipo === e.equipo && s.rol !== 'Baja').concat(['Todo el equipo']));
+      return h;
+    }), final = f.addPageBreakItem().setTitle('Qué pasa');
+    f.addMultipleChoiceItem().setTitle(A_MOTIVO).setChoiceValues(['Avisó que abandona', 'No responde los mensajes', 'Responde, pero no hace sus tareas', 'Otro']).setRequired(true);
+    largo_(f, A_HECHO);
+    hojas.slice(1).forEach(h => h.setGoToPage(final));
+    quienes.setChoices(equipos.map((e, i) => quienes.createChoice(etiquetaEquipo_(e), hojas[i])));
+    quitarActivador_('alAvisar');
+    ScriptApp.newTrigger('alAvisar').forForm(f).onFormSubmit().create();
+
     f = abrir_('FORM_MASTER', 'La completa solo el Scrum Master todas las semanas, antes del lunes a las 6.');
     const primera = reiniciar_(f, EQUIPO, equipos.map(etiquetaEquipo_)), paginas = equipos.map(e => {
       const h = f.addPageBreakItem().setTitle(etiquetaEquipo_(e));
-      grilla_(f, G_LIDER, gente_(d, s => s.equipo === e.equipo && s.est !== e.lider).concat(d.estudiantes.filter(s => s.equipo === e.equipo).length < 2 ? ['Sin otros integrantes'] : []), Object.keys(CUMPLIO).concat(['No tenía tarea']));
+      grilla_(f, G_LIDER, gente_(d, s => s.equipo === e.equipo && s.est !== e.lider && s.rol !== 'Baja').concat(d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja').length < 2 ? ['Sin otros integrantes'] : []), Object.keys(CUMPLIO).concat(['No tenía tarea']));
       largo_(f, 'Contá un hecho concreto de la semana');
       return h;
     });
@@ -109,7 +123,7 @@ function crear360() {
 function seguir360() {
   quitarActivador_('seguir360');
   const inicio = Date.now();
-  const d = datos_(), equipos = d.proyectos.filter(e => d.estudiantes.filter(s => s.equipo === e.equipo).length > 1), enviar = FormApp.PageNavigationType.SUBMIT;
+  const d = datos_(), equipos = d.proyectos.filter(e => d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja').length > 1), enviar = FormApp.PageNavigationType.SUBMIT;
   if (!equipos.length) return { equipos: 0 };
   const f = abrir_('FORM_360', 'Es individual y confidencial: solo la ve el docente. En las grillas, 1 es nada y 5 es totalmente. En el esfuerzo, poné partes: si alguien hizo el doble que otra persona, dale el doble. El sistema lo lleva a 100.');
   const seccion = () => f.getItems(FormApp.ItemType.PAGE_BREAK).map(x => x.asPageBreakItem()), ya = seccion().map(x => x.getTitle());
@@ -118,7 +132,7 @@ function seguir360() {
     if (ya.indexOf(etiquetaEquipo_(e)) >= 0) continue;
     if (Date.now() - inicio > LIMITE_MS - 60000) break;
     ya.push(etiquetaEquipo_(e));
-    const g = gente_(d, s => s.equipo === e.equipo), h = f.addPageBreakItem().setTitle(etiquetaEquipo_(e));
+    const g = gente_(d, s => s.equipo === e.equipo && s.rol !== 'Baja'), h = f.addPageBreakItem().setTitle(etiquetaEquipo_(e));
     if (ya.length > 1) h.setGoToPage(enviar);
     lista_(f, YO, g);
     G_360.forEach(t => grilla_(f, t, g, ['1', '2', '3', '4', '5']));
@@ -156,6 +170,7 @@ function precargador_(d) {
     r.push(['Avance semanal', uno('FORM_AVANCE', etiqueta_(s))]);
     if (e && e.lider === s.est) r.push(['Planilla del Scrum Master', uno('FORM_MASTER', etiquetaEquipo_(e))], ['Entregas y enlaces del equipo', uno('FORM_ENTREGA', etiquetaEquipo_(e))]);
     if (e && p.getProperty('LISTA_360')) r.push(['Evaluación 360 final', uno('FORM_360', etiquetaEquipo_(e))]);
+    if (e && (e.lider === s.est || e.po === s.est)) r.push(['Avisar al docente si alguien abandona o no participa', uno('FORM_ALERTA', etiquetaEquipo_(e))]);
     return r.filter(x => x[1]);
   };
 }
@@ -165,13 +180,13 @@ function semanaDe_(p, fecha) { return Math.floor((fecha.getTime() - 6 * 36e5 - f
 
 /** Suma las respuestas nuevas. Si alguien respondió dos veces, vale la última. */
 function respuestas_() {
-  const p = propiedades_(), d = datos_(), antes = aTablas(d), avisos = [], hasta = {};
+  const p = propiedades_(), d = datos_(), antes = aTablas(d), avisos = [], alertas = [], hasta = {};
   let total = 0;
   const persona = c => d.estudiantes.find(s => s.est === c), equipo = c => d.proyectos.find(e => e.equipo === c), num = x => { const n = parseFloat(String(x || '').replace(',', '.')); return isFinite(n) ? n : null; };
   const poner = (lista, igual, x) => { const i = lista.findIndex(igual); if (i < 0) lista.push(x); else lista[i] = Object.assign({}, lista[i], x); };
   Object.keys(FORMS).forEach(k => {
     if (!p.getProperty(k)) return;
-    if (!d.param.lunes && k !== 'FORM_EQUIPO') return;
+    if (!d.param.lunes && k !== 'FORM_EQUIPO' && k !== 'FORM_ALERTA') return;
     const desde = Number(p.getProperty(k + '_HASTA') || 0), form = FormApp.openById(p.getProperty(k));
     const lista = (desde ? form.getResponses(new Date(desde)) : form.getResponses()).filter(r => r.getTimestamp().getTime() > desde);
     lista.forEach(r => {
@@ -199,23 +214,34 @@ function respuestas_() {
         if (!q) {
           const c = (lider.comision.match(/\d+/) || [''])[0], base = c ? 'C' + c + '-' : lider.comision + ' ';
           let n = 1; while (equipo(base + n)) n++;
-          d.proyectos.push(q = { equipo: base + n, comision: lider.comision, proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', po: '', tecnica: null, gestion: null, reflexion: null, defensa: null });
+          d.proyectos.push(q = { equipo: base + n, comision: lider.comision, proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', po: '', tecnica: null, gestion: null, reflexion: null, defensa: null, resumen: '' });
         }
-        Object.assign(q, { proyecto: String(v['Nombre de la aplicación'] || '').trim(), lider: lider.est, po: po === lider ? '' : po.est, repo: String(v['Repositorio de GitHub'] || '').trim(), tablero: String(v['Tablero con el Product Backlog'] || '').trim() });
+        Object.assign(q, { proyecto: String(v['Nombre de la aplicación'] || '').trim(), resumen: String(v['Resumen de la aplicación: qué hace y para quién'] || '').trim(), lider: lider.est, po: po === lider ? '' : po.est, repo: String(v['Repositorio de GitHub'] || '').trim(), tablero: String(v['Tablero Kanban'] || '').trim() });
         const gente = [[lider.est, v[U_GITHUB('Scrum Master')]], [po.est, v[U_GITHUB('Product Owner')]]].concat(OTROS.map(n => [codigo_(v['Integrante ' + n]), v[U_GITHUB('integrante ' + n)]])).filter((x, i, l) => persona(x[0]) && l.findIndex(y => y[0] === x[0]) === i);
-        d.estudiantes.filter(x => x.equipo === q.equipo && !gente.some(y => y[0] === x.est)).forEach(x => { x.equipo = ''; x.rol = ''; avisos.push(quien(x) + ': ' + q.equipo + ' ya no lo incluye. Quedó sin equipo'); });
+        d.estudiantes.filter(x => x.equipo === q.equipo && x.rol !== 'Baja' && !gente.some(y => y[0] === x.est)).forEach(x => { x.equipo = ''; x.rol = ''; avisos.push(quien(x) + ': ' + q.equipo + ' ya no lo incluye. Quedó sin equipo'); });
         gente.forEach(y => {
           const x = persona(y[0]), u = usuario_(y[1]), otro = u && d.estudiantes.find(z => z !== x && z.usuario.toLowerCase() === u.toLowerCase());
           if (x.equipo && x.equipo !== q.equipo) { avisos.push(quien(x) + ': figura en ' + x.equipo + ' y también lo sumó ' + q.equipo + '. No se cambió'); return; }
+          if (x.rol === 'Baja') { avisos.push(quien(x) + ': tiene la baja confirmada y ' + q.equipo + ' volvió a incluirlo. No se cambió'); return; }
           x.equipo = q.equipo; x.rol = x === lider ? 'Scrum Master' : x === po ? 'Product Owner' : 'Desarrollo';
           if (otro) avisos.push(quien(x) + ': el usuario de GitHub ' + u + ' ya es de ' + quien(otro) + '. No se cambió'); else if (u) x.usuario = u;
         });
       }
       if (k === 'FORM_ENTREGA' && e) {
         ajeno(persona(e.lider));
-        const propio = { 'Repositorio': 'repo', 'Product Backlog': 'tablero', 'Aplicación publicada': 'produccion' }[v.Entrega];
+        const propio = PROPIAS[v.Entrega];
         if (propio) e[propio] = String(v.Enlace || '').trim();
         poner(d.presentadas, x => x.equipo === e.equipo && x.entrega === v.Entrega, { equipo: e.equipo, entrega: String(v.Entrega), enlace: String(v.Enlace || '').trim(), semana: w, estado: '' });
+      }
+      if (k === 'FORM_ALERTA' && e) {
+        const c = codigo_(v[A_QUIEN]), autor = d.estudiantes.find(x => correo && x.correo.toLowerCase() === correo), destino = persona(c) ? [c] : d.estudiantes.filter(x => x.equipo === e.equipo && x.rol !== 'Baja').map(x => x.est);
+        if (!autor || autor.equipo !== e.equipo) avisos.push(FORMS[k] + ' de ' + e.equipo + ': llegó desde ' + (correo || 'un correo sin registrar') + ', que no es de un integrante del equipo');
+        destino.forEach(est => {
+          const x = d.alertas.find(y => y.semana === w && y.equipo === e.equipo && y.est === est), hecho = String(v[A_HECHO] || '').trim();
+          if (x) { if (x.detalle.indexOf(hecho) < 0) x.detalle += '\n' + hecho; x.motivo = v[A_MOTIVO]; if (x.estado === 'Resuelta') x.estado = 'Pendiente'; }
+          else d.alertas.push({ semana: w, equipo: e.equipo, est: est, informa: autor ? autor.est : correo, motivo: String(v[A_MOTIVO] || ''), detalle: hecho, estado: 'Pendiente', nota: '' });
+          alertas.push(e.equipo + ' ' + e.proyecto + ', por ' + quien(persona(est)) + ': ' + v[A_MOTIVO] + '.\n' + hecho + '\nAvisa: ' + (autor ? quien(autor) : correo));
+        });
       }
       if (k === 'FORM_MASTER' && e) {
         ajeno(persona(e.lider));
@@ -240,8 +266,11 @@ function respuestas_() {
   aplicar_(diferencias(antes, aTablas(d)));
   Object.keys(hasta).forEach(k => p.setProperty(k + '_HASTA', String(hasta[k])));
   if (avisos.length) guardarAvisos_(avisos);
+  if (alertas.length && MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Un equipo pide que intervengas', body: alertas.join('\n\n') + '\n\nEs la versión de una parte: conviene hablar con la persona antes de decidir. Registrá qué hiciste en el panel, en su ficha.' });
   return { total: total, avisos: avisos };
 }
+/** Corre en el momento en que un equipo envía un aviso. */
+function alAvisar() { conTurno_(() => { respuestas_(); resultados_(); }); }
 /** Los avisos de las lecturas automáticas quedan en una pestaña y llegan en el resumen del lunes. */
 function guardarAvisos_(avisos) {
   const libro = SpreadsheetApp.getActive(), h = libro.getSheetByName('Avisos') || libro.insertSheet('Avisos');

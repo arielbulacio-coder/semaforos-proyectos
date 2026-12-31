@@ -25,12 +25,12 @@ const activos_ = () => propiedades_().getProperty('ENVIOS') === 'si';
 /** Comprueba que cada enlace entregado se pueda abrir sin iniciar sesión. */
 function controlarEnlaces_(d) {
   d.proyectos.forEach(e => d.entregas.forEach(x => {
-    const propio = { 'Product Backlog': e.tablero, 'Aplicación publicada': e.produccion }[x.entrega];
+    const propio = x.entrega !== 'Repositorio de GitHub' && PROPIAS[x.entrega] ? e[PROPIAS[x.entrega]] : '';
     const ya = d.presentadas.find(y => y.equipo === e.equipo && y.entrega === x.entrega);
     if (propio && ya) ya.enlace = propio;
     if (propio && !ya) d.presentadas.push({ equipo: e.equipo, entrega: x.entrega, enlace: propio, semana: null, estado: '' });
   }));
-  d.presentadas.filter(x => x.entrega !== 'Repositorio').forEach(x => { // el repositorio se controla al leer GitHub
+  d.presentadas.filter(x => x.entrega !== 'Repositorio de GitHub').forEach(x => { // el repositorio se controla al leer GitHub
     if (!/^https?:/.test(x.enlace)) { x.estado = x.enlace ? 'No abre' : ''; return; }
     try {
       const r = UrlFetchApp.fetch(x.enlace, { muteHttpExceptions: true, followRedirects: false }), k = r.getResponseCode(), h = r.getHeaders(), a = String(h.Location || h.location || '');
@@ -127,11 +127,14 @@ function resumenDocente_(d, r, a, w) {
   const quien = c => { const s = d.estudiantes.find(x => x.est === c); return [s.apellido, s.nombre].filter(String).join(', ') || c; }, l = [], filas = filasInformes_().filter(f => Number(f[0]) === w), eq = Object.values(r.equipos).filter(e => e.integrantes.length);
   const seccion = (t, x) => { if (x.length) l.push('', t.toUpperCase(), ...x.map(y => '- ' + y)); };
   l.push('Resumen de la semana ' + w + '.', 'Avances recibidos: ' + d.semanal.filter(x => x.semana === w).length + ' de ' + eq.reduce((n, e) => n + e.integrantes.length, 0) + '.');
+  seccion('Avisos de los equipos sin cerrar', d.alertas.filter(x => x.estado === 'Pendiente' || x.estado === 'En seguimiento').map(x => quien(x.est) + ' (' + x.equipo + '), semana ' + x.semana + ': ' + x.motivo.toLowerCase() + '. ' + x.estado));
+  seccion('Sin avance ni aportes en dos semanas', eq.reduce((l, e) => l.concat(a[e.equipo].inactivos.map(c => quien(c) + ' (' + e.equipo + ')')), []));
   seccion('Trabas para resolver', d.semanal.filter(x => x.semana === w && x.bloqueo).map(x => quien(x.est) + ': ' + x.detalle));
-  seccion('Personas para mirar', Object.values(r.estudiantes).filter(x => x.equipo && x.estado === 'Rojo').map(x => quien(x.est) + ' (' + x.equipo + '): ' + x.motivo.toLowerCase()));
+  seccion('Personas para mirar', Object.values(r.estudiantes).filter(x => x.equipo && x.rol !== 'Baja' && x.estado === 'Rojo').map(x => quien(x.est) + ' (' + x.equipo + '): ' + x.motivo.toLowerCase()));
   seccion('Equipos que se frenaron', eq.filter(e => a[e.equipo].frenado).map(e => e.equipo + ' ' + e.proyecto));
   seccion('Scrum por debajo de lo pedido', eq.filter(e => a[e.equipo].scrum.estado !== 'Verde').map(e => e.equipo + ': ' + Math.round(a[e.equipo].scrum.puntos * 100) + ' %. Falta ' + a[e.equipo].scrum.faltan.slice(-3).join('; ').toLowerCase()));
   seccion('Entregas vencidas', eq.filter(e => a[e.equipo].entregas.vencidas.length).map(e => e.equipo + ': ' + a[e.equipo].entregas.vencidas.join(', ')));
+  seccion('Datos que faltan', datosFaltantes(d));
   seccion('Commits concentrados en una persona', eq.filter(e => a[e.equipo].reparto.concentrado).map(e => e.equipo + ': ' + Math.round(a[e.equipo].reparto.top * 100) + ' %'));
   const hv = SpreadsheetApp.getActive().getSheetByName('Avisos'), corte = Date.now() - 7 * 864e5;
   if (hv && hv.getLastRow() > 1) seccion('Datos para revisar', hv.getRange(2, 1, hv.getLastRow() - 1, 2).getValues().filter(x => new Date(x[0]).getTime() >= corte).map(x => String(x[1])));

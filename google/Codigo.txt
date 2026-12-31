@@ -24,7 +24,7 @@ const PARAMETROS = {
 
 const vacio = () => ({
   version: 1, ejemplo: false, param: { ...PARAMETROS }, proyectos: [], estudiantes: [],
-  semanal: [], github: [], liderazgo: [], eval360: [], entregas: [], presentadas: [], sprints: [], decisiones: {},
+  semanal: [], github: [], liderazgo: [], eval360: [], entregas: [], presentadas: [], sprints: [], alertas: [], decisiones: {},
 });
 
 const num = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -96,7 +96,7 @@ function calcular(d, corte = d.param.act) {
       lider: prom(filas.filter(f => f.lider !== null).map(f => f.lider)),
     };
     estudiantes[s.est] = r;
-    if (eq) eq.integrantes.push(r);
+    if (eq && s.rol !== 'Baja') eq.integrantes.push(r);
   }
 
   for (const e of Object.values(equipos)) {
@@ -177,7 +177,7 @@ const { vacio, PARAMETROS } = M['motor.js'];
 
 /** Columnas de cada pestaña y las que identifican una fila. */
 const HOJAS = {
-  Proyectos: { col: ['equipo', 'comision', 'proyecto', 'repositorio', 'tablero', 'diseno', 'produccion', 'lider', 'tecnica (0-4)', 'gestion (0-2)', 'reflexion (0-0,5)', 'defensa (0-1)', 'product_owner'], clave: [0], numeros: [8, 9, 10, 11] },
+  Proyectos: { col: ['equipo', 'comision', 'proyecto', 'repositorio', 'tablero', 'diseno', 'produccion', 'lider', 'tecnica (0-4)', 'gestion (0-2)', 'reflexion (0-0,5)', 'defensa (0-1)', 'product_owner', 'resumen'], clave: [0], numeros: [8, 9, 10, 11] },
   Estudiantes: { col: ['estudiante', 'equipo', 'usuario_github', 'rol', 'apellido', 'nombre', 'dni', 'correo', 'revisar', 'comision'], clave: [0], numeros: [] },
   Semanal: { col: ['marca_temporal', 'semana', 'estudiante', 'que_complete', 'enlace_evidencia', 'tengo_bloqueo', 'detalle_bloqueo', 'uso_de_ia', 'proximo_paso'], clave: [1, 2], numeros: [0, 1] },
   GitHub: { col: ['semana', 'estudiante', 'commits', 'pr_aprobados', 'acceso', 'dias_con_commits', 'pr_abiertos', 'revisiones'], clave: [0, 1], numeros: [0, 2, 3, 5, 6, 7] },
@@ -186,6 +186,7 @@ const HOJAS = {
   Entregas: { col: ['entrega', 'semana_limite'], clave: [0], numeros: [1] },
   Entregas_equipo: { col: ['equipo', 'entrega', 'enlace', 'semana', 'estado'], clave: [0, 1], numeros: [3] },
   Sprints: { col: ['equipo', 'sprint', 'objetivo', 'tareas_comprometidas', 'tareas_terminadas', 'enlace_incremento', 'aceptado_por_po', 'mejora_acordada', 'aplicaron_la_anterior'], clave: [0, 1], numeros: [1, 3, 4] },
+  Alertas: { col: ['semana', 'equipo', 'estudiante', 'informa', 'motivo', 'que_paso', 'estado', 'intervencion'], clave: [0, 1, 2], numeros: [0] },
   Decisiones: { col: ['estudiante', 'nota', 'fundamento', 'sugerida', 'datos_hasta_semana', 'fecha'], clave: [0], numeros: [1, 3, 4] },
 };
 const LUNES = 'Lunes de la semana 1', UNIFICADA = 'Enlace a la planilla unificada de proyectos';
@@ -218,7 +219,7 @@ function validar(o) {
   const d = vacio(), l = k => (Array.isArray(o[k]) ? o[k] : []);
   d.ejemplo = !!o.ejemplo;
   for (const k of Object.keys(PARAMETROS)) d.param[k] = k === 'lunes' ? (/^\d{4}-\d\d-\d\d$/.test(o.param?.lunes) ? o.param.lunes : '') : n(o.param?.[k]) ?? PARAMETROS[k];
-  d.proyectos = l('proyectos').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), comision: s(x.comision), proyecto: s(x.proyecto), repo: s(x.repo), tablero: s(x.tablero), diseno: s(x.diseno), produccion: s(x.produccion), lider: s(x.lider), tecnica: n(x.tecnica), gestion: n(x.gestion), reflexion: n(x.reflexion), defensa: n(x.defensa), po: s(x.po) }));
+  d.proyectos = l('proyectos').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), comision: s(x.comision), proyecto: s(x.proyecto), repo: s(x.repo), tablero: s(x.tablero), diseno: s(x.diseno), produccion: s(x.produccion), lider: s(x.lider), tecnica: n(x.tecnica), gestion: n(x.gestion), reflexion: n(x.reflexion), defensa: n(x.defensa), po: s(x.po), resumen: s(x.resumen) }));
   d.estudiantes = l('estudiantes').filter(x => s(x.est)).map(x => ({ est: s(x.est), equipo: s(x.equipo), usuario: s(x.usuario), rol: s(x.rol), apellido: s(x.apellido), nombre: s(x.nombre), dni: limpiarDni(x.dni), correo: s(x.correo), revisar: s(x.revisar), comision: s(x.comision) }));
   d.semanal = l('semanal').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), hice: s(x.hice), enlace: s(x.enlace), bloqueo: !!x.bloqueo, detalle: s(x.detalle), ia: s(x.ia), proximo: s(x.proximo) }));
   d.github = l('github').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), commits: n(x.commits) ?? 0, pr: n(x.pr) ?? 0, acceso: !!x.acceso, dias: n(x.dias), abiertos: n(x.abiertos), revisiones: n(x.revisiones) }));
@@ -227,6 +228,7 @@ function validar(o) {
   d.entregas = l('entregas').filter(x => s(x.entrega)).map(x => ({ entrega: s(x.entrega), semana: n(x.semana) ?? 99 }));
   d.presentadas = l('presentadas').filter(x => s(x.equipo) && s(x.entrega)).map(x => ({ equipo: s(x.equipo), entrega: s(x.entrega), enlace: s(x.enlace), semana: n(x.semana), estado: s(x.estado) }));
   d.sprints = l('sprints').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), sprint: n(x.sprint), objetivo: s(x.objetivo), comprometidas: n(x.comprometidas), terminadas: n(x.terminadas), incremento: s(x.incremento), aceptado: !!x.aceptado, mejora: s(x.mejora), aplicada: !!x.aplicada }));
+  d.alertas = l('alertas').filter(x => s(x.est)).map(x => ({ semana: n(x.semana) ?? 0, equipo: s(x.equipo), est: s(x.est), informa: s(x.informa), motivo: s(x.motivo), detalle: s(x.detalle), estado: s(x.estado) || 'Pendiente', nota: s(x.nota) }));
   for (const [k, v] of Object.entries(o.decisiones || {})) if (v && n(v.nota) !== null) d.decisiones[k] = { nota: n(v.nota), fundamento: s(v.fundamento), sugerida: n(v.sugerida), corte: n(v.corte), fecha: s(v.fecha) };
   return d;
 }
@@ -239,7 +241,7 @@ function desdeTablas(h) {
   const v = f('Parametros').map(r => r[1]), o = { ...vacio(), param: {} };
   ETIQUETAS.forEach(([k], i) => { o.param[k] = v[i]; });
   o.param.lunes = typeof v[2] === 'number' ? new Date(Date.UTC(1899, 11, 30) + v[2] * 864e5).toISOString().slice(0, 10) : s(v[2]).slice(0, 10);
-  o.proyectos = f('Proyectos').map(r => ({ equipo: r[0], comision: r[1], proyecto: r[2], repo: r[3], tablero: r[4], diseno: r[5], produccion: r[6], lider: r[7], tecnica: r[8], gestion: r[9], reflexion: r[10], defensa: r[11], po: r[12] }));
+  o.proyectos = f('Proyectos').map(r => ({ equipo: r[0], comision: r[1], proyecto: r[2], repo: r[3], tablero: r[4], diseno: r[5], produccion: r[6], lider: r[7], tecnica: r[8], gestion: r[9], reflexion: r[10], defensa: r[11], po: r[12], resumen: r[13] }));
   // Columnas optativas en Estudiantes: apellido, nombre, dni y correo
   const col = Object.fromEntries((h.Estudiantes[0] || []).map((t, i) => [s(t).toLowerCase(), i]));
   o.estudiantes = f('Estudiantes').map(r => ({ est: r[0], equipo: r[1], usuario: r[2], rol: r[3], apellido: r[col.apellido], nombre: r[col.nombre], dni: r[col.dni], correo: r[col.correo], revisar: r[col.revisar], comision: r[col.comision] }));
@@ -250,6 +252,7 @@ function desdeTablas(h) {
   o.entregas = f('Entregas').map(r => ({ entrega: r[0], semana: r[1] }));
   o.presentadas = f('Entregas_equipo').map(r => ({ equipo: r[0], entrega: r[1], enlace: r[2], semana: r[3], estado: r[4] }));
   o.sprints = f('Sprints').map(r => ({ equipo: r[0], sprint: r[1], objetivo: r[2], comprometidas: r[3], terminadas: r[4], incremento: r[5], aceptado: si(r[6]), mejora: r[7], aplicada: si(r[8]) }));
+  o.alertas = f('Alertas').map(r => ({ semana: r[0], equipo: r[1], est: r[2], informa: r[3], motivo: r[4], detalle: r[5], estado: r[6], nota: r[7] }));
   o.decisiones = Object.fromEntries(f('Decisiones').map(r => [s(r[0]), { nota: r[1], fundamento: r[2], sugerida: r[3], corte: r[4], fecha: s(r[5]).slice(0, 10) }]));
   const d = validar(o);
   d.semanal = ultimas(d.semanal, ['semana', 'est']);
@@ -261,7 +264,7 @@ function aTablas(d) {
   const b = v => (v ? 'Sí' : 'No');
   return {
     Parametros: ETIQUETAS.map(([k, t]) => [t, d.param[k]]),
-    Proyectos: d.proyectos.map(x => [x.equipo, x.comision, x.proyecto, x.repo, x.tablero, x.diseno, x.produccion, x.lider, x.tecnica ?? '', x.gestion ?? '', x.reflexion ?? '', x.defensa ?? '', x.po || '']),
+    Proyectos: d.proyectos.map(x => [x.equipo, x.comision, x.proyecto, x.repo, x.tablero, x.diseno, x.produccion, x.lider, x.tecnica ?? '', x.gestion ?? '', x.reflexion ?? '', x.defensa ?? '', x.po || '', x.resumen || '']),
     Estudiantes: d.estudiantes.map(x => [x.est, x.equipo, x.usuario, x.rol, x.apellido || '', x.nombre || '', x.dni || '', x.correo || '', x.revisar || '', x.comision || '']),
     Semanal: d.semanal.map(x => [null, x.semana, x.est, x.hice, x.enlace, b(x.bloqueo), x.detalle, x.ia, x.proximo]),
     GitHub: d.github.map(x => [x.semana, x.est, x.acceso ? x.commits : '', x.acceso ? x.pr : '', x.acceso ? 'si' : 'no', x.dias ?? '', x.abiertos ?? '', x.revisiones ?? '']),
@@ -270,6 +273,7 @@ function aTablas(d) {
     Entregas: d.entregas.map(x => [x.entrega, x.semana]),
     Entregas_equipo: d.presentadas.map(x => [x.equipo, x.entrega, x.enlace, x.semana ?? '', x.estado]),
     Sprints: d.sprints.map(x => [x.equipo, x.sprint, x.objetivo, x.comprometidas ?? '', x.terminadas ?? '', x.incremento, b(x.aceptado), x.mejora, b(x.aplicada)]),
+    Alertas: d.alertas.map(x => [x.semana, x.equipo, x.est, x.informa, x.motivo, x.detalle, x.estado, x.nota]),
     Decisiones: Object.entries(d.decisiones).map(([k, x]) => [k, x.nota, x.fundamento, x.sugerida ?? '', x.corte ?? '', x.fecha]),
   };
 }
@@ -383,7 +387,7 @@ function combinar(d, { equipos, omitidos }) {
   const codigo = () => { while (usados.has('E' + n)) n++; usados.add('E' + n); return 'E' + n; };
   for (const q of equipos) {
     let e = d.proyectos.find(x => x.equipo === q.equipo);
-    if (!e) { d.proyectos.push(e = { equipo: q.equipo, comision: '', proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', tecnica: null, gestion: null, reflexion: null, defensa: null, po: '' }); r.equipos++; }
+    if (!e) { d.proyectos.push(e = { equipo: q.equipo, comision: '', proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', tecnica: null, gestion: null, reflexion: null, defensa: null, po: '', resumen: '' }); r.equipos++; }
     for (const k of ['comision', 'proyecto', 'repo', 'tablero', 'diseno', 'produccion']) if (q[k]) e[k] = q[k];
     const previos = d.estudiantes.filter(s => s.equipo === q.equipo), vistos = new Set();
     for (const p of q.personas) {
@@ -464,8 +468,12 @@ const { SEMANAS } = M['motor.js'];
 const DURACION = 2;
 const SPRINTS = SEMANAS / DURACION;
 const SPRINTS_MINIMOS = 4;
-const ENTREGAS = [['Equipo Scrum completo', 2], ['Repositorio', 2], ['Product Backlog', 3], ['Requisitos', 5], ['Primer parcial', 8], ['Registro de uso de IA', 13], ['Aplicación publicada', 13]];
-const PROPIAS = { 'Repositorio': 'repo', 'Product Backlog': 'tablero', 'Aplicación publicada': 'produccion' };
+const ENTREGAS = [['Equipo Scrum completo', 2], ['Repositorio de GitHub', 2], ['Tablero Kanban', 3], ['Requerimientos', 5], ['Prototipos', 5], ['Modelo de datos', 6], ['Primer parcial: demo', 8], ['Pruebas realizadas', 11], ['Descarga o producción', 13], ['Registro de uso de IA', 13], ['Video y presentación final', 13]];
+const MINIMO = 4;
+const MAXIMO = 6;
+const ESTADOS = ['Pendiente', 'En seguimiento', 'Resuelta', 'Baja confirmada'];
+/** Entregas que además son un dato del equipo. */
+const PROPIAS = { 'Repositorio de GitHub': 'repo', 'Tablero Kanban': 'tablero', 'Prototipos': 'diseno', 'Descarga o producción': 'produccion' };
 
 const sprintDe = (p, w) => (w < p.ini ? 0 : Math.min(SPRINTS, Math.floor((w - p.ini) / DURACION) + 1));
 const cierraSprint = (p, w) => w >= p.ini && (w - p.ini) % DURACION === DURACION - 1;
@@ -479,14 +487,32 @@ const enlace = (d, e, nombre) => {
 };
 const rolesCompletos = e => !!e.lider && !!e.po && e.lider !== e.po;
 
+/** Quienes tienen la baja confirmada cuentan para el tamaño: el equipo no se perjudica por un abandono. */
+const tamanoCorrecto = (d, e) => { const n = d.estudiantes.filter(s => s.equipo === e.equipo).length; return n >= MINIMO && n <= MAXIMO; };
+/** Datos obligatorios que todavía no están. */
+function datosFaltantes(d) {
+  const r = [];
+  for (const e of d.proyectos) {
+    const g = d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja');
+    if (!tamanoCorrecto(d, e)) r.push(`${e.equipo}: tiene ${d.estudiantes.filter(s => s.equipo === e.equipo).length} integrantes. Tienen que ser entre ${MINIMO} y ${MAXIMO}`);
+    const f = [['proyecto', 'nombre de la aplicación'], ['resumen', 'resumen de la aplicación']].filter(x => !e[x[0]]).map(x => x[1]);
+    if (f.length) r.push(`${e.equipo}: falta ${f.join(' y ')}`);
+    for (const s of g) {
+      const q = [['apellido', 'apellido'], ['nombre', 'nombre'], ['dni', 'DNI'], ['correo', 'correo'], ['usuario', 'usuario de GitHub'], ['comision', 'comisión']].filter(x => !s[x[0]] && !(x[0] === 'comision' && e.comision)).map(x => x[1]);
+      if (q.length) r.push(`${e.equipo}, ${[s.apellido, s.nombre].filter(Boolean).join(', ') || s.est}: falta ${q.join(', ')}`);
+    }
+  }
+  return r;
+}
+
 /** Estado de Scrum, entregas, reparto y ritmo de cada equipo hasta una semana. */
 function analizar(d, w = d.param.act) {
   const p = d.param, r = {};
   for (const e of d.proyectos) {
-    const gente = d.estudiantes.filter(s => s.equipo === e.equipo), n = gente.length, cod = new Set(gente.map(s => s.est));
-    const pasos = [], paso = (t, ok) => pasos.push([t, !!ok]);
-    paso('Definir Scrum Master y Product Owner, dos personas distintas', rolesCompletos(e));
-    paso('Compartir el Product Backlog', enlace(d, e, 'Product Backlog').enlace);
+    const gente = d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja'), n = gente.length, cod = new Set(gente.map(s => s.est));
+    const roles = rolesCompletos(e) && cod.has(e.lider) && cod.has(e.po), pasos = [], paso = (t, ok) => pasos.push([t, !!ok]);
+    paso('Definir Scrum Master y Product Owner, dos personas distintas', roles);
+    paso('Compartir el tablero Kanban con el Product Backlog', enlace(d, e, 'Tablero Kanban').enlace);
     let cerrados = 0;
     for (let k = 1; k <= sprintDe(p, w); k++) {
       const s = d.sprints.find(x => x.equipo === e.equipo && x.sprint === k) || {};
@@ -502,10 +528,10 @@ function analizar(d, w = d.param.act) {
       paso(`Semana ${k}: avance de al menos el 80 % del equipo`, n && gente.filter(s => d.semanal.some(x => x.semana === k && x.est === s.est)).length >= 0.8 * n);
     }
     const hechos = pasos.filter(x => x[1]).length, scrum = { puntos: hechos / pasos.length, cerrados, faltan: pasos.filter(x => !x[1]).map(x => x[0]) };
-    scrum.estado = !rolesCompletos(e) || scrum.puntos < 0.5 ? 'Rojo' : scrum.puntos < 0.8 ? 'Amarillo' : 'Verde';
+    scrum.estado = !roles || scrum.puntos < 0.5 ? 'Rojo' : scrum.puntos < 0.8 ? 'Amarillo' : 'Verde';
 
     const lista = d.entregas.map(({ entrega, semana }) => {
-      const x = enlace(d, e, entrega), hecha = entrega === 'Equipo Scrum completo' ? rolesCompletos(e) : !!x.enlace && !/^(No abre|Sin permiso)$/.test(x.estado);
+      const x = enlace(d, e, entrega), hecha = entrega === 'Equipo Scrum completo' ? roles && tamanoCorrecto(d, e) : !!x.enlace && !/^(No abre|Sin permiso)$/.test(x.estado);
       return { entrega, semana, ...x, hecha, vencida: !hecha && semana <= w };
     });
 
@@ -513,9 +539,11 @@ function analizar(d, w = d.param.act) {
     const total = porPersona.reduce((a, x) => a + x[1], 0), top = total ? porPersona[0][1] / total : 0;
     const semanas = [];
     for (let k = p.ini; k <= w; k++) { const f = d.github.filter(x => x.semana === k && cod.has(x.est) && x.acceso); if (f.length) semanas.push(f.reduce((a, x) => a + x.commits, 0)); }
-    r[e.equipo] = { sprint: sprintDe(p, w), cierra: cierraSprint(p, w), scrum, entregas: { lista, hechas: lista.filter(x => x.hecha).length, total: lista.length, vencidas: lista.filter(x => x.vencida).map(x => x.entrega) },
+    // Sin avance semanal ni aportes en las dos últimas semanas. Si no se pudo leer GitHub, no se afirma nada
+    const inactivos = w - 1 < p.ini ? [] : gente.filter(s => [w - 1, w].every(k => { const g = d.github.find(x => x.semana === k && x.est === s.est); return g && g.acceso && !g.commits && !g.pr && !d.semanal.some(x => x.semana === k && x.est === s.est); })).map(s => s.est);
+    r[e.equipo] = { inactivos, sprint: sprintDe(p, w), cierra: cierraSprint(p, w), scrum, entregas: { lista, hechas: lista.filter(x => x.hecha).length, total: lista.length, vencidas: lista.filter(x => x.vencida).map(x => x.entrega) },
       reparto: { top, concentrado: n > 2 && total >= 10 && top >= 0.5, sinCommits: porPersona.filter(x => !x[1]).map(x => x[0]) }, frenado: seFreno(semanas),
-      falta: [...(rolesCompletos(e) ? [] : ['Scrum Master y Product Owner']), ...(enlace(d, e, 'Product Backlog').enlace ? [] : ['Product Backlog']), ...(cerrados >= SPRINTS_MINIMOS ? [] : [`${SPRINTS_MINIMOS - cerrados} sprints cerrados`])] };
+      falta: [...(roles ? [] : ['Scrum Master y Product Owner']), ...(enlace(d, e, 'Tablero Kanban').enlace ? [] : ['Tablero Kanban']), ...(cerrados >= SPRINTS_MINIMOS ? [] : [`${SPRINTS_MINIMOS - cerrados} sprints cerrados`])] };
   }
   return r;
 }
@@ -592,12 +620,12 @@ function armarCorreo(d, datos, est, ia, enlaces) {
   return { texto: l.join('\n'), origen: propio && grupo ? 'Datos e IA' : propio || grupo ? 'Datos e IA, en parte' : 'Datos' };
 }
 
-return { DURACION, SPRINTS, SPRINTS_MINIMOS, ENTREGAS, sprintDe, hayTraba, rolesCompletos, analizar, seFreno, verDni, sinNombres, datosInforme, INSTRUCCIONES, ESQUEMA, textoSeguro, armarCorreo };
+return { DURACION, SPRINTS, SPRINTS_MINIMOS, ENTREGAS, MINIMO, MAXIMO, ESTADOS, PROPIAS, sprintDe, hayTraba, rolesCompletos, tamanoCorrecto, datosFaltantes, analizar, seFreno, verDni, sinNombres, datosInforme, INSTRUCCIONES, ESQUEMA, textoSeguro, armarCorreo };
 })();
 
 const { HOJAS, ETIQUETAS, LUNES, UNIFICADA, desdeTablas, aTablas, diferencias, claveFila, limpiarDni } = M['tablas.js'];
 const { calcular, PARAMETROS, SEMANAS } = M['motor.js'];
-const { analizar, hayTraba, datosInforme, armarCorreo, INSTRUCCIONES, ESQUEMA, ENTREGAS, SPRINTS, sprintDe } = M['scrum.js'];
+const { analizar, hayTraba, datosInforme, armarCorreo, INSTRUCCIONES, ESQUEMA, ENTREGAS, SPRINTS, MINIMO, PROPIAS, datosFaltantes, sprintDe } = M['scrum.js'];
 const { leerUnificada, combinar } = M['unificada.js'];
 const { limpiarRepo } = M['github.js'];
 const MAX_RAMAS = 30, LIMITE_MS = 240000;
@@ -683,6 +711,12 @@ function preparar_() {
     q.col.forEach((_, i) => { if (q.numeros.indexOf(i) < 0) h.getRange(2, i + 1, h.getMaxRows() - 1, 1).setNumberFormat('@'); });
     if (n === 'Entregas') h.getRange(2, 1, ENTREGAS.length, 2).setValues(ENTREGAS);
   });
+  // Lista de entregas de la primera versión: se reemplaza solo si nadie la usó
+  const he = hoja_('Entregas'), viejas = he.getLastRow() > 1 ? he.getRange(2, 1, he.getLastRow() - 1, 1).getValues().map(x => x[0]) : [];
+  if (viejas.indexOf('Product Backlog') >= 0 && hoja_('Entregas_equipo').getLastRow() < 2) {
+    he.getRange(2, 1, viejas.length, 2).clearContent();
+    he.getRange(2, 1, ENTREGAS.length, 2).setValues(ENTREGAS);
+  }
   codigos_();
 }
 function hoja_(n) {
@@ -747,6 +781,10 @@ function resultados_() {
   }));
   Object.values(r.equipos).forEach(e => { const q = a[e.equipo]; equ.push({ c: q.scrum.estado, f: [e.comision, e.equipo, e.proyecto, q.sprint, q.scrum.estado, x2(q.scrum.puntos), q.scrum.cerrados, q.entregas.hechas + ' de ' + q.entregas.total, q.entregas.vencidas.join(', '), x2(q.reparto.top), q.frenado ? 'Sí' : '', q.falta.join(', ')] }); });
   tablero_('Equipos', ['comision', 'equipo', 'proyecto', 'sprint', 'scrum', 'cumplimiento_scrum', 'sprints_cerrados', 'entregas', 'vencidas', 'mayor_concentracion', 'se_freno', 'falta_para_cerrar'], equ, 5);
+  // Una fila por estudiante, con todos los datos pedidos
+  const uni = [];
+  d.proyectos.concat([{ equipo: '', proyecto: '', resumen: '' }]).forEach(e => d.estudiantes.filter(s => s.equipo === e.equipo).forEach(s => uni.push({ f: [s.apellido, s.nombre, s.dni, s.correo, s.usuario, s.comision || e.comision || '', e.equipo, e.proyecto, e.resumen, s.rol, e.repo || '', e.tablero || '', (d.presentadas.find(x => x.equipo === e.equipo && x.entrega === 'Requerimientos') || {}).enlace || '', e.diseno || '', e.produccion || ''] })));
+  tablero_('Unificada', ['apellido', 'nombre', 'dni', 'mail', 'usuario_github', 'comision', 'equipo', 'nombre_aplicacion', 'resumen_aplicacion', 'rol', 'github', 'tablero_kanban', 'requerimientos', 'prototipos', 'descarga_o_produccion'], uni, 0, 3);
   const base = ['comision', 'equipo', 'proyecto', 'codigo', 'apellido', 'nombre'];
   tablero_('Semaforo', base.concat(['estado', 'motivo', 'commits', 'pr_aprobados', 'informes', 'cumplimiento']), sem, 7);
   tablero_('Cierre', base.concat(['dni', 'nota_grupal', 'factor', 'nota_sugerida', 'nota_decidida', 'fundamento', 'para_revisar']), cie, 10, 7);
@@ -760,7 +798,7 @@ function tablero_(n, titulos, filas, columna, dni) {
   if (h.getMaxRows() < filas.length + 1) h.insertRowsAfter(h.getMaxRows(), filas.length + 1 - h.getMaxRows());
   if (dni) h.getRange(2, dni, filas.length, 1).setNumberFormat('@');
   h.getRange(2, 1, filas.length, titulos.length).setValues(filas.map(x => x.f.map(celda_)));
-  h.getRange(2, columna, filas.length, 1).setBackgrounds(filas.map(x => [COLOR[x.c] || COLOR.Pendiente]));
+  if (columna) h.getRange(2, columna, filas.length, 1).setBackgrounds(filas.map(x => [COLOR[x.c] || COLOR.Pendiente]));
 }
 
 /* ---------- Planilla unificada ---------- */
@@ -825,7 +863,7 @@ function seguirGithub() {
     try {
       if (!repo) throw new Error('Falta el repositorio');
       const c = vistos[repo] = vistos[repo] || contar_(repo, desde, hasta);
-      estados.push([nombre, 'Repositorio', e.repo, null, 'Abre']);
+      estados.push([nombre, 'Repositorio de GitHub', e.repo, null, 'Abre']);
       gente.forEach(s => {
         const u = s.usuario.toLowerCase();
         porUsuario[u] = true;
@@ -835,7 +873,7 @@ function seguirGithub() {
       if (otras.length) cola.avisos.push(nombre + ': cuentas sin vincular, ' + otras.join(', '));
     } catch (err) {
       cola.avisos.push(nombre + ': ' + (err.message || err));
-      if (repo && !err.cortar) estados.push([nombre, 'Repositorio', e.repo, null, 'No abre']);
+      if (repo && !err.cortar) estados.push([nombre, 'Repositorio de GitHub', e.repo, null, 'No abre']);
       if (err.cortar) { cola.equipos.forEach(x => cola.avisos.push(x + ': sin leer')); cola.equipos = []; }
     }
     cola.listos++;
@@ -933,13 +971,14 @@ function avisar_(t) { SpreadsheetApp.getUi().alert(t); }
 
 /* ---------- Formularios ---------- */
 
-const FORMS = { FORM_EQUIPO: 'Alta del equipo', FORM_AVANCE: 'Avance semanal', FORM_MASTER: 'Planilla del Scrum Master', FORM_ENTREGA: 'Entregas del equipo', FORM_360: 'Evaluación 360 final' };
+const FORMS = { FORM_EQUIPO: 'Alta del equipo', FORM_AVANCE: 'Avance semanal', FORM_MASTER: 'Planilla del Scrum Master', FORM_ENTREGA: 'Entregas del equipo', FORM_ALERTA: 'Aviso al docente', FORM_360: 'Evaluación 360 final' };
 const YO = '¿Quién sos?', EQUIPO = 'Equipo', CUMPLIO = { 'Cumplió': 5, 'En parte': 3, 'No cumplió': 1 };
 const G_LIDER = '¿Cada integrante cumplió lo que acordaron para la semana?', G_360 = ['Cumplió lo que se comprometió a hacer', 'La calidad de su trabajo fue adecuada', 'Se comunicó y ayudó al equipo'], G_ESFUERZO = '¿Cuánto del esfuerzo total hizo cada integrante? Incluite';
 const P_AVANCE = ['¿Qué hiciste desde el último informe? Nombrá la tarea o el PR', '¿Qué vas a hacer esta semana?', '¿Qué te está trabando? Si no hay nada, escribí «nada»'];
 
-const OTROS = [3, 4, 5, 6, 7, 8], U_GITHUB = q => 'Usuario de GitHub: ' + q;
+const OTROS = [3, 4, 5, 6], U_GITHUB = q => 'Usuario de GitHub: ' + q;
 const usuario_ = t => String(t || '').trim().replace(/^@|^https?:[/]{2}(www\.)?github\.com[/]/i, '').replace(/[/].*$/, '');
+const A_QUIEN = '¿Por quién avisás?', A_MOTIVO = '¿Qué pasa?', A_HECHO = '¿Desde cuándo y qué intentó el equipo?';
 const etiqueta_ = s => s.est + ' · ' + ([s.apellido, s.nombre].filter(String).join(', ') || 'sin nombre') + (s.comision ? ' · ' + s.comision : '');
 const etiquetaEquipo_ = e => e.equipo + (e.proyecto ? ' · ' + e.proyecto : '');
 const codigo_ = t => String(t || '').split(' · ')[0].trim();
@@ -954,7 +993,7 @@ function menuFormularios() {
 }
 /** Resume listas y equipos: si cambia, hay que actualizar los formularios. */
 function firma_(d) {
-  const t = JSON.stringify([d.estudiantes.map(s => [etiqueta_(s), s.equipo]), d.proyectos.map(e => [etiquetaEquipo_(e), e.lider]), d.entregas]);
+  const t = JSON.stringify([d.estudiantes.map(s => [etiqueta_(s), s.equipo, s.rol === 'Baja']), d.proyectos.map(e => [etiquetaEquipo_(e), e.lider]), d.entregas]);
   let h = 0;
   for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
   return t.length + '.' + h;
@@ -992,13 +1031,13 @@ function crearFormularios_(d) {
 
   const comisiones = d.estudiantes.map(s => s.comision).filter((c, i, l) => c && l.indexOf(c) === i).sort();
   if (comisiones.length) {
-    f = abrir_('FORM_EQUIPO', 'Lo completa solo el Scrum Master, en nombre de todo el equipo. Si algo cambia, enviá otra vez el formulario completo: vale la última respuesta. Scrum Master y Product Owner tienen que ser dos personas distintas.');
+    f = abrir_('FORM_EQUIPO', 'Lo completa solo el Scrum Master, en nombre de todo el equipo. Si algo cambia, enviá otra vez el formulario completo: vale la última respuesta. El equipo tiene entre 4 y 6 integrantes. Scrum Master y Product Owner tienen que ser dos personas distintas.');
     const primera = reiniciar_(f, 'Comisión', comisiones), paginas = comisiones.map(c => {
       const g = gente_(d, s => s.comision === c), h = f.addPageBreakItem().setTitle(c);
-      texto_(f, 'Nombre de la aplicación');
+      texto_(f, 'Nombre de la aplicación'); largo_(f, 'Resumen de la aplicación: qué hace y para quién');
       ['Scrum Master', 'Product Owner'].forEach(q => { lista_(f, q, g); texto_(f, U_GITHUB(q)); });
-      OTROS.forEach(n => { lista_(f, 'Integrante ' + n, g, false); texto_(f, U_GITHUB('integrante ' + n), false); });
-      texto_(f, 'Repositorio de GitHub'); texto_(f, 'Tablero con el Product Backlog');
+      OTROS.forEach(n => { lista_(f, 'Integrante ' + n, g, n <= MINIMO); texto_(f, U_GITHUB('integrante ' + n), n <= MINIMO); });
+      texto_(f, 'Repositorio de GitHub'); texto_(f, 'Tablero Kanban');
       return h;
     });
     paginas.slice(1).forEach(h => h.setGoToPage(enviar));
@@ -1010,10 +1049,23 @@ function crearFormularios_(d) {
     if (f.getItems().length) { f.getItems()[0].asListItem().setChoiceValues(equipos.map(etiquetaEquipo_)); f.getItems()[1].asListItem().setChoiceValues(d.entregas.map(x => x.entrega).filter(x => x !== 'Equipo Scrum completo')); }
     else { lista_(f, EQUIPO, equipos.map(etiquetaEquipo_)); lista_(f, 'Entrega', d.entregas.map(x => x.entrega).filter(x => x !== 'Equipo Scrum completo')); texto_(f, 'Enlace').setValidation(FormApp.createTextValidation().requireTextIsUrl().build()); }
 
+    f = abrir_('FORM_ALERTA', 'Para avisar que alguien abandonó o no participa. Lo completa el Scrum Master; si es quien falta, lo completa el Product Owner. Solo lo ve el docente, que va a hablar con esa persona antes de decidir algo. Contá hechos, sin opiniones ni datos de salud o de la vida privada.');
+    const quienes = reiniciar_(f, EQUIPO, equipos.map(etiquetaEquipo_)), hojas = equipos.map(e => {
+      const h = f.addPageBreakItem().setTitle(etiquetaEquipo_(e));
+      lista_(f, A_QUIEN, gente_(d, s => s.equipo === e.equipo && s.rol !== 'Baja').concat(['Todo el equipo']));
+      return h;
+    }), final = f.addPageBreakItem().setTitle('Qué pasa');
+    f.addMultipleChoiceItem().setTitle(A_MOTIVO).setChoiceValues(['Avisó que abandona', 'No responde los mensajes', 'Responde, pero no hace sus tareas', 'Otro']).setRequired(true);
+    largo_(f, A_HECHO);
+    hojas.slice(1).forEach(h => h.setGoToPage(final));
+    quienes.setChoices(equipos.map((e, i) => quienes.createChoice(etiquetaEquipo_(e), hojas[i])));
+    quitarActivador_('alAvisar');
+    ScriptApp.newTrigger('alAvisar').forForm(f).onFormSubmit().create();
+
     f = abrir_('FORM_MASTER', 'La completa solo el Scrum Master todas las semanas, antes del lunes a las 6.');
     const primera = reiniciar_(f, EQUIPO, equipos.map(etiquetaEquipo_)), paginas = equipos.map(e => {
       const h = f.addPageBreakItem().setTitle(etiquetaEquipo_(e));
-      grilla_(f, G_LIDER, gente_(d, s => s.equipo === e.equipo && s.est !== e.lider).concat(d.estudiantes.filter(s => s.equipo === e.equipo).length < 2 ? ['Sin otros integrantes'] : []), Object.keys(CUMPLIO).concat(['No tenía tarea']));
+      grilla_(f, G_LIDER, gente_(d, s => s.equipo === e.equipo && s.est !== e.lider && s.rol !== 'Baja').concat(d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja').length < 2 ? ['Sin otros integrantes'] : []), Object.keys(CUMPLIO).concat(['No tenía tarea']));
       largo_(f, 'Contá un hecho concreto de la semana');
       return h;
     });
@@ -1041,7 +1093,7 @@ function crear360() {
 function seguir360() {
   quitarActivador_('seguir360');
   const inicio = Date.now();
-  const d = datos_(), equipos = d.proyectos.filter(e => d.estudiantes.filter(s => s.equipo === e.equipo).length > 1), enviar = FormApp.PageNavigationType.SUBMIT;
+  const d = datos_(), equipos = d.proyectos.filter(e => d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja').length > 1), enviar = FormApp.PageNavigationType.SUBMIT;
   if (!equipos.length) return { equipos: 0 };
   const f = abrir_('FORM_360', 'Es individual y confidencial: solo la ve el docente. En las grillas, 1 es nada y 5 es totalmente. En el esfuerzo, poné partes: si alguien hizo el doble que otra persona, dale el doble. El sistema lo lleva a 100.');
   const seccion = () => f.getItems(FormApp.ItemType.PAGE_BREAK).map(x => x.asPageBreakItem()), ya = seccion().map(x => x.getTitle());
@@ -1050,7 +1102,7 @@ function seguir360() {
     if (ya.indexOf(etiquetaEquipo_(e)) >= 0) continue;
     if (Date.now() - inicio > LIMITE_MS - 60000) break;
     ya.push(etiquetaEquipo_(e));
-    const g = gente_(d, s => s.equipo === e.equipo), h = f.addPageBreakItem().setTitle(etiquetaEquipo_(e));
+    const g = gente_(d, s => s.equipo === e.equipo && s.rol !== 'Baja'), h = f.addPageBreakItem().setTitle(etiquetaEquipo_(e));
     if (ya.length > 1) h.setGoToPage(enviar);
     lista_(f, YO, g);
     G_360.forEach(t => grilla_(f, t, g, ['1', '2', '3', '4', '5']));
@@ -1088,6 +1140,7 @@ function precargador_(d) {
     r.push(['Avance semanal', uno('FORM_AVANCE', etiqueta_(s))]);
     if (e && e.lider === s.est) r.push(['Planilla del Scrum Master', uno('FORM_MASTER', etiquetaEquipo_(e))], ['Entregas y enlaces del equipo', uno('FORM_ENTREGA', etiquetaEquipo_(e))]);
     if (e && p.getProperty('LISTA_360')) r.push(['Evaluación 360 final', uno('FORM_360', etiquetaEquipo_(e))]);
+    if (e && (e.lider === s.est || e.po === s.est)) r.push(['Avisar al docente si alguien abandona o no participa', uno('FORM_ALERTA', etiquetaEquipo_(e))]);
     return r.filter(x => x[1]);
   };
 }
@@ -1097,13 +1150,13 @@ function semanaDe_(p, fecha) { return Math.floor((fecha.getTime() - 6 * 36e5 - f
 
 /** Suma las respuestas nuevas. Si alguien respondió dos veces, vale la última. */
 function respuestas_() {
-  const p = propiedades_(), d = datos_(), antes = aTablas(d), avisos = [], hasta = {};
+  const p = propiedades_(), d = datos_(), antes = aTablas(d), avisos = [], alertas = [], hasta = {};
   let total = 0;
   const persona = c => d.estudiantes.find(s => s.est === c), equipo = c => d.proyectos.find(e => e.equipo === c), num = x => { const n = parseFloat(String(x || '').replace(',', '.')); return isFinite(n) ? n : null; };
   const poner = (lista, igual, x) => { const i = lista.findIndex(igual); if (i < 0) lista.push(x); else lista[i] = Object.assign({}, lista[i], x); };
   Object.keys(FORMS).forEach(k => {
     if (!p.getProperty(k)) return;
-    if (!d.param.lunes && k !== 'FORM_EQUIPO') return;
+    if (!d.param.lunes && k !== 'FORM_EQUIPO' && k !== 'FORM_ALERTA') return;
     const desde = Number(p.getProperty(k + '_HASTA') || 0), form = FormApp.openById(p.getProperty(k));
     const lista = (desde ? form.getResponses(new Date(desde)) : form.getResponses()).filter(r => r.getTimestamp().getTime() > desde);
     lista.forEach(r => {
@@ -1131,23 +1184,34 @@ function respuestas_() {
         if (!q) {
           const c = (lider.comision.match(/\d+/) || [''])[0], base = c ? 'C' + c + '-' : lider.comision + ' ';
           let n = 1; while (equipo(base + n)) n++;
-          d.proyectos.push(q = { equipo: base + n, comision: lider.comision, proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', po: '', tecnica: null, gestion: null, reflexion: null, defensa: null });
+          d.proyectos.push(q = { equipo: base + n, comision: lider.comision, proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', po: '', tecnica: null, gestion: null, reflexion: null, defensa: null, resumen: '' });
         }
-        Object.assign(q, { proyecto: String(v['Nombre de la aplicación'] || '').trim(), lider: lider.est, po: po === lider ? '' : po.est, repo: String(v['Repositorio de GitHub'] || '').trim(), tablero: String(v['Tablero con el Product Backlog'] || '').trim() });
+        Object.assign(q, { proyecto: String(v['Nombre de la aplicación'] || '').trim(), resumen: String(v['Resumen de la aplicación: qué hace y para quién'] || '').trim(), lider: lider.est, po: po === lider ? '' : po.est, repo: String(v['Repositorio de GitHub'] || '').trim(), tablero: String(v['Tablero Kanban'] || '').trim() });
         const gente = [[lider.est, v[U_GITHUB('Scrum Master')]], [po.est, v[U_GITHUB('Product Owner')]]].concat(OTROS.map(n => [codigo_(v['Integrante ' + n]), v[U_GITHUB('integrante ' + n)]])).filter((x, i, l) => persona(x[0]) && l.findIndex(y => y[0] === x[0]) === i);
-        d.estudiantes.filter(x => x.equipo === q.equipo && !gente.some(y => y[0] === x.est)).forEach(x => { x.equipo = ''; x.rol = ''; avisos.push(quien(x) + ': ' + q.equipo + ' ya no lo incluye. Quedó sin equipo'); });
+        d.estudiantes.filter(x => x.equipo === q.equipo && x.rol !== 'Baja' && !gente.some(y => y[0] === x.est)).forEach(x => { x.equipo = ''; x.rol = ''; avisos.push(quien(x) + ': ' + q.equipo + ' ya no lo incluye. Quedó sin equipo'); });
         gente.forEach(y => {
           const x = persona(y[0]), u = usuario_(y[1]), otro = u && d.estudiantes.find(z => z !== x && z.usuario.toLowerCase() === u.toLowerCase());
           if (x.equipo && x.equipo !== q.equipo) { avisos.push(quien(x) + ': figura en ' + x.equipo + ' y también lo sumó ' + q.equipo + '. No se cambió'); return; }
+          if (x.rol === 'Baja') { avisos.push(quien(x) + ': tiene la baja confirmada y ' + q.equipo + ' volvió a incluirlo. No se cambió'); return; }
           x.equipo = q.equipo; x.rol = x === lider ? 'Scrum Master' : x === po ? 'Product Owner' : 'Desarrollo';
           if (otro) avisos.push(quien(x) + ': el usuario de GitHub ' + u + ' ya es de ' + quien(otro) + '. No se cambió'); else if (u) x.usuario = u;
         });
       }
       if (k === 'FORM_ENTREGA' && e) {
         ajeno(persona(e.lider));
-        const propio = { 'Repositorio': 'repo', 'Product Backlog': 'tablero', 'Aplicación publicada': 'produccion' }[v.Entrega];
+        const propio = PROPIAS[v.Entrega];
         if (propio) e[propio] = String(v.Enlace || '').trim();
         poner(d.presentadas, x => x.equipo === e.equipo && x.entrega === v.Entrega, { equipo: e.equipo, entrega: String(v.Entrega), enlace: String(v.Enlace || '').trim(), semana: w, estado: '' });
+      }
+      if (k === 'FORM_ALERTA' && e) {
+        const c = codigo_(v[A_QUIEN]), autor = d.estudiantes.find(x => correo && x.correo.toLowerCase() === correo), destino = persona(c) ? [c] : d.estudiantes.filter(x => x.equipo === e.equipo && x.rol !== 'Baja').map(x => x.est);
+        if (!autor || autor.equipo !== e.equipo) avisos.push(FORMS[k] + ' de ' + e.equipo + ': llegó desde ' + (correo || 'un correo sin registrar') + ', que no es de un integrante del equipo');
+        destino.forEach(est => {
+          const x = d.alertas.find(y => y.semana === w && y.equipo === e.equipo && y.est === est), hecho = String(v[A_HECHO] || '').trim();
+          if (x) { if (x.detalle.indexOf(hecho) < 0) x.detalle += '\n' + hecho; x.motivo = v[A_MOTIVO]; if (x.estado === 'Resuelta') x.estado = 'Pendiente'; }
+          else d.alertas.push({ semana: w, equipo: e.equipo, est: est, informa: autor ? autor.est : correo, motivo: String(v[A_MOTIVO] || ''), detalle: hecho, estado: 'Pendiente', nota: '' });
+          alertas.push(e.equipo + ' ' + e.proyecto + ', por ' + quien(persona(est)) + ': ' + v[A_MOTIVO] + '.\n' + hecho + '\nAvisa: ' + (autor ? quien(autor) : correo));
+        });
       }
       if (k === 'FORM_MASTER' && e) {
         ajeno(persona(e.lider));
@@ -1172,8 +1236,11 @@ function respuestas_() {
   aplicar_(diferencias(antes, aTablas(d)));
   Object.keys(hasta).forEach(k => p.setProperty(k + '_HASTA', String(hasta[k])));
   if (avisos.length) guardarAvisos_(avisos);
+  if (alertas.length && MailApp.getRemainingDailyQuota() > 0) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Un equipo pide que intervengas', body: alertas.join('\n\n') + '\n\nEs la versión de una parte: conviene hablar con la persona antes de decidir. Registrá qué hiciste en el panel, en su ficha.' });
   return { total: total, avisos: avisos };
 }
+/** Corre en el momento en que un equipo envía un aviso. */
+function alAvisar() { conTurno_(() => { respuestas_(); resultados_(); }); }
 /** Los avisos de las lecturas automáticas quedan en una pestaña y llegan en el resumen del lunes. */
 function guardarAvisos_(avisos) {
   const libro = SpreadsheetApp.getActive(), h = libro.getSheetByName('Avisos') || libro.insertSheet('Avisos');
@@ -1223,12 +1290,12 @@ const activos_ = () => propiedades_().getProperty('ENVIOS') === 'si';
 /** Comprueba que cada enlace entregado se pueda abrir sin iniciar sesión. */
 function controlarEnlaces_(d) {
   d.proyectos.forEach(e => d.entregas.forEach(x => {
-    const propio = { 'Product Backlog': e.tablero, 'Aplicación publicada': e.produccion }[x.entrega];
+    const propio = x.entrega !== 'Repositorio de GitHub' && PROPIAS[x.entrega] ? e[PROPIAS[x.entrega]] : '';
     const ya = d.presentadas.find(y => y.equipo === e.equipo && y.entrega === x.entrega);
     if (propio && ya) ya.enlace = propio;
     if (propio && !ya) d.presentadas.push({ equipo: e.equipo, entrega: x.entrega, enlace: propio, semana: null, estado: '' });
   }));
-  d.presentadas.filter(x => x.entrega !== 'Repositorio').forEach(x => { // el repositorio se controla al leer GitHub
+  d.presentadas.filter(x => x.entrega !== 'Repositorio de GitHub').forEach(x => { // el repositorio se controla al leer GitHub
     if (!/^https?:/.test(x.enlace)) { x.estado = x.enlace ? 'No abre' : ''; return; }
     try {
       const r = UrlFetchApp.fetch(x.enlace, { muteHttpExceptions: true, followRedirects: false }), k = r.getResponseCode(), h = r.getHeaders(), a = String(h.Location || h.location || '');
@@ -1325,11 +1392,14 @@ function resumenDocente_(d, r, a, w) {
   const quien = c => { const s = d.estudiantes.find(x => x.est === c); return [s.apellido, s.nombre].filter(String).join(', ') || c; }, l = [], filas = filasInformes_().filter(f => Number(f[0]) === w), eq = Object.values(r.equipos).filter(e => e.integrantes.length);
   const seccion = (t, x) => { if (x.length) l.push('', t.toUpperCase(), ...x.map(y => '- ' + y)); };
   l.push('Resumen de la semana ' + w + '.', 'Avances recibidos: ' + d.semanal.filter(x => x.semana === w).length + ' de ' + eq.reduce((n, e) => n + e.integrantes.length, 0) + '.');
+  seccion('Avisos de los equipos sin cerrar', d.alertas.filter(x => x.estado === 'Pendiente' || x.estado === 'En seguimiento').map(x => quien(x.est) + ' (' + x.equipo + '), semana ' + x.semana + ': ' + x.motivo.toLowerCase() + '. ' + x.estado));
+  seccion('Sin avance ni aportes en dos semanas', eq.reduce((l, e) => l.concat(a[e.equipo].inactivos.map(c => quien(c) + ' (' + e.equipo + ')')), []));
   seccion('Trabas para resolver', d.semanal.filter(x => x.semana === w && x.bloqueo).map(x => quien(x.est) + ': ' + x.detalle));
-  seccion('Personas para mirar', Object.values(r.estudiantes).filter(x => x.equipo && x.estado === 'Rojo').map(x => quien(x.est) + ' (' + x.equipo + '): ' + x.motivo.toLowerCase()));
+  seccion('Personas para mirar', Object.values(r.estudiantes).filter(x => x.equipo && x.rol !== 'Baja' && x.estado === 'Rojo').map(x => quien(x.est) + ' (' + x.equipo + '): ' + x.motivo.toLowerCase()));
   seccion('Equipos que se frenaron', eq.filter(e => a[e.equipo].frenado).map(e => e.equipo + ' ' + e.proyecto));
   seccion('Scrum por debajo de lo pedido', eq.filter(e => a[e.equipo].scrum.estado !== 'Verde').map(e => e.equipo + ': ' + Math.round(a[e.equipo].scrum.puntos * 100) + ' %. Falta ' + a[e.equipo].scrum.faltan.slice(-3).join('; ').toLowerCase()));
   seccion('Entregas vencidas', eq.filter(e => a[e.equipo].entregas.vencidas.length).map(e => e.equipo + ': ' + a[e.equipo].entregas.vencidas.join(', ')));
+  seccion('Datos que faltan', datosFaltantes(d));
   seccion('Commits concentrados en una persona', eq.filter(e => a[e.equipo].reparto.concentrado).map(e => e.equipo + ': ' + Math.round(a[e.equipo].reparto.top * 100) + ' %'));
   const hv = SpreadsheetApp.getActive().getSheetByName('Avisos'), corte = Date.now() - 7 * 864e5;
   if (hv && hv.getLastRow() > 1) seccion('Datos para revisar', hv.getRange(2, 1, hv.getLastRow() - 1, 2).getValues().filter(x => new Date(x[0]).getTime() >= corte).map(x => String(x[1])));
