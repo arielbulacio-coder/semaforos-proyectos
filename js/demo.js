@@ -79,5 +79,5 @@ export function informesDemo(d, w) {
   }
   return l;
 }
-export function informeDemo(d, w) { const lista = informesDemo(d, w); return { activos: false, semana: w, cuenta: { Prueba: lista.length }, claude: true, error: '', lista }; }
-export const nubeDemo = (d, clave) => ({ materia: DEMOS[clave], planilla: '', unificada: '', web: '', formularios: [], informes: informeDemo(d, d.param.act) });
+export function informeDemo(d, w) { const lista = informesDemo(d, w); return { config: { individual: true, grupal: false, cada: 1, lista: [] }, cupo: 95, yo: 'docente@example.com', activos: false, semana: w, cuenta: { Prueba: lista.length }, claude: true, error: '', lista }; }
+export const nubeDemo = (d, clave) => ({ materia: DEMOS[clave], planilla: '', unificada: '', web: '', formularios: [], lista360: true, informes: informeDemo(d, d.param.act) });
