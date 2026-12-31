@@ -149,6 +149,7 @@ export function controlar(d) {
   lista(d.estudiantes.filter(s => !s.apellido || !s.nombre).map(s => s.est), 'Estudiantes sin apellido o nombre');
   lista(d.estudiantes.filter(s => !s.dni).map(quien), 'Estudiantes sin DNI');
   lista(d.estudiantes.filter((s, i) => s.dni && d.estudiantes.findIndex(x => x.dni === s.dni) !== i).map(quien), 'DNI repetido');
+  lista(d.estudiantes.filter(s => s.revisar).map(quien), 'Confirmar cuál es el apellido');
   if (Math.abs(p.pP + p.pG + p.pE + p.pL - 1) > 1e-4) a.push('Los cuatro pesos de la nota individual no suman 100 %.');
   if (Math.abs(p.wc + p.wp - 1) > 1e-4) a.push('Los pesos de commits y PR no suman 100 %.');
   return a;

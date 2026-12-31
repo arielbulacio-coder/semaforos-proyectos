@@ -1,7 +1,7 @@
 /** Consulta los repositorios. Cuenta commits sin fusiones ni bots y PR integrados que aprobó otra persona. */
 const MAX_RAMAS = 30;
 
-export const limpiarRepo = r => String(r || '').trim().replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/(\.git)?\/*$/, '');
+export const limpiarRepo = r => String(r || '').trim().replace(/^https?:[/]{2}(www\.)?github\.com[/]/i, '').replace(/^([^/\s]+\/[^/\s]+)\/.*$/, '$1').replace(/(\.git)?\/*$/, '');
 
 async function paginas(ruta, token, seguir) {
   const headers = { Accept: 'application/vnd.github+json' };
