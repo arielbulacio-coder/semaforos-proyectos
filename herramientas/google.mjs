@@ -14,7 +14,7 @@ function modulo(f) {
 const cabecera = t('google/servidor.js'), corte = cabecera.indexOf('*/') + 2;
 escribir(new URL('google/Codigo.txt', raiz), cabecera.slice(0, corte) + '\n\nconst M = {};\n' + ['motor.js', 'tablas.js', 'unificada.js', 'github.js', 'scrum.js'].map(modulo).join('\n') + cabecera.slice(corte) + t('google/formularios.js') + t('google/informes.js'));
 // El editor de Google puede confundir "//" dentro de un texto con un comentario: se escribe "/\/"
-const js = ['motor.js', 'tablas.js', 'xlsx.js', 'datos.js', 'github.js', 'textos.js', 'scrum.js', 'nube.js', 'app.js'].map(modulo).join('\n').replace(/^\s*\/\/.*$/gm, '').replace(/ \/\/ [^'"`]*$/gm, '').replace(/:\/\//g, ':/\\/').replace(/<\/script/gi, '<\\/script');
-const cuerpo = t('index.html').match(/<body>([\s\S]*)<script/)[1].replace(/src="iconos\/icono\.svg"/, `src="data:image/svg+xml;base64,${Buffer.from(t('iconos/icono.svg')).toString('base64')}"`);
+const js = ['motor.js', 'tablas.js', 'xlsx.js', 'datos.js', 'github.js', 'textos.js', 'scrum.js', 'nube.js', 'demo.js', 'cursos.js', 'app.js'].map(modulo).join('\n').replace(/^\s*\/\/.*$/gm, '').replace(/ \/\/ [^'"`]*$/gm, '').replace(/:\/\//g, ':/\\/').replace(/<\/script/gi, '<\\/script');
+const cuerpo = t('index.html').replace('#/inicio', '#/semana').match(/<body>([\s\S]*)<script/)[1].replace(/src="iconos\/icono\.svg"/, `src="data:image/svg+xml;base64,${Buffer.from(t('iconos/icono.svg')).toString('base64')}"`);
 escribir(new URL('google/Panel.html', raiz), `<!DOCTYPE html>\n<html lang="es-AR">\n<head>\n<base target="_top">\n<meta charset="utf-8">\n<style>\n${t('css/app.css')}</style>\n</head>\n<body>${cuerpo}<script>\nconst M = {};\n${js}</script>\n</body>\n</html>\n`);
 console.log('Listo');
