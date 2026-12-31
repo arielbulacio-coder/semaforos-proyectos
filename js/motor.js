@@ -7,11 +7,12 @@ export const SEMANAS = 12;
 export const PARAMETROS = {
   ini: 4, act: 4, lunes: '', mc: 3, mp: 1, wc: 0.6, wp: 0.4, uv: 0.8, ur: 0.5, lb: 2,
   pP: 0.4, pG: 0.3, pE: 0.2, pL: 0.1, me: 2, nv: 7, na: 4, fe: 0.65, dr: 2,
+  pz: 0, za: 0.1, zt: 1, zm: 0.1, z3: 0.5, zi: 1.5, zs: 0.1, zx: 0.3, zf: 0.5, zg: 1.5,
 };
 
 export const vacio = () => ({
   version: 1, ejemplo: false, param: { ...PARAMETROS }, proyectos: [], estudiantes: [],
-  semanal: [], github: [], liderazgo: [], eval360: [], entregas: [], presentadas: [], sprints: [], alertas: [], decisiones: {},
+  semanal: [], github: [], liderazgo: [], eval360: [], entregas: [], presentadas: [], sprints: [], alertas: [], justificadas: [], decisiones: {},
 });
 
 const num = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -41,7 +42,7 @@ function estadoSemana(p, f) {
   return ['Verde', 'Al día'];
 }
 
-function colorNota(p, n) {
+export function colorNota(p, n) {
   if (n === null) return 'Pendiente';
   return n >= p.nv ? 'Verde' : n >= p.na ? 'Amarillo' : 'Rojo';
 }

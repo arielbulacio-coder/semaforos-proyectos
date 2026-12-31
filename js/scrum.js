@@ -1,5 +1,5 @@
 /** Reglas de Scrum, entregas y ritmo de trabajo. Arma también los datos y textos de los informes. No usa la red. */
-import { SEMANAS } from './motor.js';
+import { SEMANAS, calcular, colorNota } from './motor.js';
 
 export const DURACION = 2;
 export const SPRINTS = SEMANAS / DURACION;
@@ -19,7 +19,7 @@ export const hayTraba = t => { const x = String(t ?? '').normalize('NFD').replac
 const enlace = (d, e, nombre) => {
   const x = d.presentadas.find(y => y.equipo === e.equipo && y.entrega === nombre);
   const propio = PROPIAS[nombre] ? e[PROPIAS[nombre]] : '';
-  return { enlace: propio || x?.enlace || '', estado: x?.estado || '' };
+  return { enlace: propio || x?.enlace || '', estado: x?.estado || '', presentada: x?.semana ?? null };
 };
 export const rolesCompletos = e => !!e.lider && !!e.po && e.lider !== e.po;
 
@@ -83,6 +83,53 @@ export function analizar(d, w = d.param.act) {
   }
   return r;
 }
+
+/* ---------- Incumplimientos ---------- */
+
+const sumar = l => l.reduce((a, x) => a + x.puntos, 0);
+/** Qué faltó responder o entregar y cuánto descuenta. Lo justificado por el docente no descuenta. */
+export function faltas(d, w = d.param.act) {
+  const p = d.param, a = analizar(d, w), equipos = {}, personas = {}, fin = Math.min(w, p.ini + SEMANAS - 1);
+  const excusa = (quien, que) => d.justificadas.some(x => x.quien === quien && x.que === que);
+  const total = (l, tope) => ({ lista: l, total: Math.min(tope, sumar(l.filter(x => !x.justificada))) });
+  for (const e of d.proyectos) {
+    const gente = d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja'), todos = new Set(d.estudiantes.filter(s => s.equipo === e.equipo).map(s => s.est)), l = [];
+    if (!gente.length) { equipos[e.equipo] = total([], p.zg); continue; }
+    const suma = (que, detalle, puntos) => l.push({ que, detalle, puntos, justificada: excusa(e.equipo, que) });
+    for (const x of a[e.equipo].entregas.lista) {
+      if (x.entrega === 'Equipo Scrum completo') { if (x.semana <= w && !(rolesCompletos(e) && tamanoCorrecto(d, e))) suma(x.entrega, 'sin completar', p.zf); continue; } // una baja posterior no descuenta
+      if (x.vencida) suma(x.entrega, x.enlace ? 'el enlace no se puede abrir' : 'sin presentar', p.zf);
+      else if (x.hecha && x.presentada !== null && x.presentada > x.semana) { const n = x.presentada - x.semana; suma(x.entrega, `${n} ${n === 1 ? 'semana' : 'semanas'} de atraso`, Math.min(p.zx, n * p.zs)); }
+    }
+    equipos[e.equipo] = total(l, p.zg);
+    for (const s of gente) {
+      const m = [], pone = (que, puntos, detalle = 'sin responder') => m.push({ que, detalle, puntos, justificada: excusa(s.est, que) });
+      let tolera = p.zt;
+      for (let k = p.ini; k <= fin; k++) if (!d.semanal.some(x => x.est === s.est && x.semana === k)) {
+        const que = `Avance de la semana ${k}`;
+        if (!excusa(s.est, que) && tolera > 0) { tolera--; pone(que, 0, 'sin responder, dentro de lo tolerado'); } else pone(que, p.za);
+      }
+      if (s.est === e.lider && gente.length > 1) for (let k = p.ini; k <= fin; k++) if (!d.liderazgo.some(x => x.semana === k && todos.has(x.evaluador) && todos.has(x.evaluado))) pone(`Planilla del Scrum Master de la semana ${k}`, p.zm);
+      if (d.eval360.length && gente.length > 1 && !d.eval360.some(x => x.evaluador === s.est)) pone('Evaluación 360 final', p.z3);
+      personas[s.est] = total(m, p.zi);
+    }
+  }
+  return { equipos, personas };
+}
+/** Notas sugeridas con los descuentos aplicados, si están activos. */
+export function evaluar(d, w = d.param.act) {
+  const r = calcular(d, w), p = d.param, f = p.pz ? faltas(d, w) : null;
+  for (const e of Object.values(r.equipos)) {
+    e.faltas = f?.equipos[e.equipo] || { lista: [], total: 0 }; e.sinDescuento = e.nota;
+    if (e.nota !== null) { e.nota = Math.max(0, e.nota - e.faltas.total); e.colorNota = colorNota(p, e.nota); }
+    for (const x of e.integrantes) {
+      x.faltas = f?.personas[x.est] || { lista: [], total: 0 }; x.notaGrupal = e.nota;
+      if (x.sugerida !== null) { x.sugerida = Math.max(0, Math.min(10, e.nota * x.factor) - x.faltas.total); x.colorNota = colorNota(p, x.sugerida); }
+    }
+  }
+  return r;
+}
+
 /** Las dos últimas semanas quedaron por debajo de la mitad del ritmo que traía el equipo. */
 export function seFreno(semanas) {
   if (semanas.length < 4) return false;
@@ -136,7 +183,7 @@ export function textoSeguro(d, texto, datos) {
 
 const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 /** Correo semanal. Los datos salen siempre de la planilla; el texto de la IA se agrega solo si pasó los controles. */
-export function armarCorreo(d, datos, est, ia, enlaces) {
+export function armarCorreo(d, datos, est, ia, enlaces, pend = null) {
   const s = d.estudiantes.find(x => x.est === est), m = datos.integrantes.find(x => x.codigo === est), q = datos.equipo, l = [`Hola, ${s.nombre || est}:`, ''];
   const grupo = ia && textoSeguro(d, ia.equipo, { ...datos, integrantes: [] }), sigue = ia && textoSeguro(d, ia.siguiente, { ...datos, integrantes: [] }), propio = ia && textoSeguro(d, ia.integrantes.find(x => x.codigo === est)?.mensaje, { semana: datos.semana, sprint: q.sprint, m });
   l.push(`Este es el informe de la semana ${datos.semana}${q.sprint ? `, sprint ${q.sprint}` : ''}.`, '', 'TU EQUIPO');
@@ -150,7 +197,10 @@ export function armarCorreo(d, datos, est, ia, enlaces) {
   l.push('', 'TU AVANCE');
   if (propio) l.push(propio);
   l.push(m.commits_semana === null ? '- No pudimos leer tus aportes en GitHub. Pedile al Scrum Master que revise tu usuario y el acceso del docente al repositorio.' : `- En GitHub: ${pl(m.commits_semana, 'commit', 'commits')} y ${pl(m.pr_aprobados_semana, 'PR aprobado', 'PR aprobados')} esta semana.`);
-  l.push(m.avance ? '- Recibimos tu avance semanal.' : '- No recibimos tu avance semanal.', '', 'PARA ESTA SEMANA');
+  l.push(m.avance ? '- Recibimos tu avance semanal.' : '- No recibimos tu avance semanal.');
+  const abre = (t, x) => { const v = (x?.lista || []).filter(y => !y.justificada); if (v.length) l.push(t, ...v.map(y => `- ${y.que}: ${y.detalle}`)); return v.length; };
+  if (pend) { const i = l.push('', 'INCUMPLIMIENTOS HASTA HOY') - 2, n = abre('Tuyos:', pend.propias) + abre('Del equipo:', pend.equipo); if (n) l.push('Descuentan según las reglas acordadas en el curso. Si hubo un motivo o un error, respondé este correo.'); else l.length = i; }
+  l.push('', 'PARA ESTA SEMANA');
   for (const [t, u] of enlaces) l.push(`${t}: ${u}`);
   l.push('', `Este informe se generó de forma automática${propio || grupo ? ', con ayuda de inteligencia artificial' : ''}. Si algo no coincide con lo que hiciste, respondé este correo.`);
   return { texto: l.join('\n'), origen: propio && grupo ? 'Datos e IA' : propio || grupo ? 'Datos e IA, en parte' : 'Datos' };
