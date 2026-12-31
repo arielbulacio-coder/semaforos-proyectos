@@ -11,7 +11,7 @@ export const PARAMETROS = {
 
 export const vacio = () => ({
   version: 1, ejemplo: false, param: { ...PARAMETROS }, proyectos: [], estudiantes: [],
-  semanal: [], github: [], liderazgo: [], eval360: [], entregas: [], presentadas: [], sprints: [], decisiones: {},
+  semanal: [], github: [], liderazgo: [], eval360: [], entregas: [], presentadas: [], sprints: [], alertas: [], decisiones: {},
 });
 
 const num = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -83,7 +83,7 @@ export function calcular(d, corte = d.param.act) {
       lider: prom(filas.filter(f => f.lider !== null).map(f => f.lider)),
     };
     estudiantes[s.est] = r;
-    if (eq) eq.integrantes.push(r);
+    if (eq && s.rol !== 'Baja') eq.integrantes.push(r);
   }
 
   for (const e of Object.values(equipos)) {

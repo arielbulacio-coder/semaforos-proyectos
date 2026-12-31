@@ -79,7 +79,7 @@ export function combinar(d, { equipos, omitidos }) {
   const codigo = () => { while (usados.has('E' + n)) n++; usados.add('E' + n); return 'E' + n; };
   for (const q of equipos) {
     let e = d.proyectos.find(x => x.equipo === q.equipo);
-    if (!e) { d.proyectos.push(e = { equipo: q.equipo, comision: '', proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', tecnica: null, gestion: null, reflexion: null, defensa: null, po: '' }); r.equipos++; }
+    if (!e) { d.proyectos.push(e = { equipo: q.equipo, comision: '', proyecto: '', repo: '', tablero: '', diseno: '', produccion: '', lider: '', tecnica: null, gestion: null, reflexion: null, defensa: null, po: '', resumen: '' }); r.equipos++; }
     for (const k of ['comision', 'proyecto', 'repo', 'tablero', 'diseno', 'produccion']) if (q[k]) e[k] = q[k];
     const previos = d.estudiantes.filter(s => s.equipo === q.equipo), vistos = new Set();
     for (const p of q.personas) {

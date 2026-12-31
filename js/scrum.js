@@ -4,8 +4,12 @@ import { SEMANAS } from './motor.js';
 export const DURACION = 2;
 export const SPRINTS = SEMANAS / DURACION;
 export const SPRINTS_MINIMOS = 4;
-export const ENTREGAS = [['Equipo Scrum completo', 2], ['Repositorio', 2], ['Product Backlog', 3], ['Requisitos', 5], ['Primer parcial', 8], ['Registro de uso de IA', 13], ['Aplicación publicada', 13]];
-const PROPIAS = { 'Repositorio': 'repo', 'Product Backlog': 'tablero', 'Aplicación publicada': 'produccion' };
+export const ENTREGAS = [['Equipo Scrum completo', 2], ['Repositorio de GitHub', 2], ['Tablero Kanban', 3], ['Requerimientos', 5], ['Prototipos', 5], ['Modelo de datos', 6], ['Primer parcial: demo', 8], ['Pruebas realizadas', 11], ['Descarga o producción', 13], ['Registro de uso de IA', 13], ['Video y presentación final', 13]];
+export const MINIMO = 4;
+export const MAXIMO = 6;
+export const ESTADOS = ['Pendiente', 'En seguimiento', 'Resuelta', 'Baja confirmada'];
+/** Entregas que además son un dato del equipo. */
+export const PROPIAS = { 'Repositorio de GitHub': 'repo', 'Tablero Kanban': 'tablero', 'Prototipos': 'diseno', 'Descarga o producción': 'produccion' };
 
 export const sprintDe = (p, w) => (w < p.ini ? 0 : Math.min(SPRINTS, Math.floor((w - p.ini) / DURACION) + 1));
 const cierraSprint = (p, w) => w >= p.ini && (w - p.ini) % DURACION === DURACION - 1;
@@ -19,14 +23,32 @@ const enlace = (d, e, nombre) => {
 };
 export const rolesCompletos = e => !!e.lider && !!e.po && e.lider !== e.po;
 
+/** Quienes tienen la baja confirmada cuentan para el tamaño: el equipo no se perjudica por un abandono. */
+export const tamanoCorrecto = (d, e) => { const n = d.estudiantes.filter(s => s.equipo === e.equipo).length; return n >= MINIMO && n <= MAXIMO; };
+/** Datos obligatorios que todavía no están. */
+export function datosFaltantes(d) {
+  const r = [];
+  for (const e of d.proyectos) {
+    const g = d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja');
+    if (!tamanoCorrecto(d, e)) r.push(`${e.equipo}: tiene ${d.estudiantes.filter(s => s.equipo === e.equipo).length} integrantes. Tienen que ser entre ${MINIMO} y ${MAXIMO}`);
+    const f = [['proyecto', 'nombre de la aplicación'], ['resumen', 'resumen de la aplicación']].filter(x => !e[x[0]]).map(x => x[1]);
+    if (f.length) r.push(`${e.equipo}: falta ${f.join(' y ')}`);
+    for (const s of g) {
+      const q = [['apellido', 'apellido'], ['nombre', 'nombre'], ['dni', 'DNI'], ['correo', 'correo'], ['usuario', 'usuario de GitHub'], ['comision', 'comisión']].filter(x => !s[x[0]] && !(x[0] === 'comision' && e.comision)).map(x => x[1]);
+      if (q.length) r.push(`${e.equipo}, ${[s.apellido, s.nombre].filter(Boolean).join(', ') || s.est}: falta ${q.join(', ')}`);
+    }
+  }
+  return r;
+}
+
 /** Estado de Scrum, entregas, reparto y ritmo de cada equipo hasta una semana. */
 export function analizar(d, w = d.param.act) {
   const p = d.param, r = {};
   for (const e of d.proyectos) {
-    const gente = d.estudiantes.filter(s => s.equipo === e.equipo), n = gente.length, cod = new Set(gente.map(s => s.est));
-    const pasos = [], paso = (t, ok) => pasos.push([t, !!ok]);
-    paso('Definir Scrum Master y Product Owner, dos personas distintas', rolesCompletos(e));
-    paso('Compartir el Product Backlog', enlace(d, e, 'Product Backlog').enlace);
+    const gente = d.estudiantes.filter(s => s.equipo === e.equipo && s.rol !== 'Baja'), n = gente.length, cod = new Set(gente.map(s => s.est));
+    const roles = rolesCompletos(e) && cod.has(e.lider) && cod.has(e.po), pasos = [], paso = (t, ok) => pasos.push([t, !!ok]);
+    paso('Definir Scrum Master y Product Owner, dos personas distintas', roles);
+    paso('Compartir el tablero Kanban con el Product Backlog', enlace(d, e, 'Tablero Kanban').enlace);
     let cerrados = 0;
     for (let k = 1; k <= sprintDe(p, w); k++) {
       const s = d.sprints.find(x => x.equipo === e.equipo && x.sprint === k) || {};
@@ -42,10 +64,10 @@ export function analizar(d, w = d.param.act) {
       paso(`Semana ${k}: avance de al menos el 80 % del equipo`, n && gente.filter(s => d.semanal.some(x => x.semana === k && x.est === s.est)).length >= 0.8 * n);
     }
     const hechos = pasos.filter(x => x[1]).length, scrum = { puntos: hechos / pasos.length, cerrados, faltan: pasos.filter(x => !x[1]).map(x => x[0]) };
-    scrum.estado = !rolesCompletos(e) || scrum.puntos < 0.5 ? 'Rojo' : scrum.puntos < 0.8 ? 'Amarillo' : 'Verde';
+    scrum.estado = !roles || scrum.puntos < 0.5 ? 'Rojo' : scrum.puntos < 0.8 ? 'Amarillo' : 'Verde';
 
     const lista = d.entregas.map(({ entrega, semana }) => {
-      const x = enlace(d, e, entrega), hecha = entrega === 'Equipo Scrum completo' ? rolesCompletos(e) : !!x.enlace && !/^(No abre|Sin permiso)$/.test(x.estado);
+      const x = enlace(d, e, entrega), hecha = entrega === 'Equipo Scrum completo' ? roles && tamanoCorrecto(d, e) : !!x.enlace && !/^(No abre|Sin permiso)$/.test(x.estado);
       return { entrega, semana, ...x, hecha, vencida: !hecha && semana <= w };
     });
 
@@ -53,9 +75,11 @@ export function analizar(d, w = d.param.act) {
     const total = porPersona.reduce((a, x) => a + x[1], 0), top = total ? porPersona[0][1] / total : 0;
     const semanas = [];
     for (let k = p.ini; k <= w; k++) { const f = d.github.filter(x => x.semana === k && cod.has(x.est) && x.acceso); if (f.length) semanas.push(f.reduce((a, x) => a + x.commits, 0)); }
-    r[e.equipo] = { sprint: sprintDe(p, w), cierra: cierraSprint(p, w), scrum, entregas: { lista, hechas: lista.filter(x => x.hecha).length, total: lista.length, vencidas: lista.filter(x => x.vencida).map(x => x.entrega) },
+    // Sin avance semanal ni aportes en las dos últimas semanas. Si no se pudo leer GitHub, no se afirma nada
+    const inactivos = w - 1 < p.ini ? [] : gente.filter(s => [w - 1, w].every(k => { const g = d.github.find(x => x.semana === k && x.est === s.est); return g && g.acceso && !g.commits && !g.pr && !d.semanal.some(x => x.semana === k && x.est === s.est); })).map(s => s.est);
+    r[e.equipo] = { inactivos, sprint: sprintDe(p, w), cierra: cierraSprint(p, w), scrum, entregas: { lista, hechas: lista.filter(x => x.hecha).length, total: lista.length, vencidas: lista.filter(x => x.vencida).map(x => x.entrega) },
       reparto: { top, concentrado: n > 2 && total >= 10 && top >= 0.5, sinCommits: porPersona.filter(x => !x[1]).map(x => x[0]) }, frenado: seFreno(semanas),
-      falta: [...(rolesCompletos(e) ? [] : ['Scrum Master y Product Owner']), ...(enlace(d, e, 'Product Backlog').enlace ? [] : ['Product Backlog']), ...(cerrados >= SPRINTS_MINIMOS ? [] : [`${SPRINTS_MINIMOS - cerrados} sprints cerrados`])] };
+      falta: [...(roles ? [] : ['Scrum Master y Product Owner']), ...(enlace(d, e, 'Tablero Kanban').enlace ? [] : ['Tablero Kanban']), ...(cerrados >= SPRINTS_MINIMOS ? [] : [`${SPRINTS_MINIMOS - cerrados} sprints cerrados`])] };
   }
   return r;
 }

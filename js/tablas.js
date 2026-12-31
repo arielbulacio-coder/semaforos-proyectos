@@ -3,7 +3,7 @@ import { vacio, PARAMETROS } from './motor.js';
 
 /** Columnas de cada pestaña y las que identifican una fila. */
 export const HOJAS = {
-  Proyectos: { col: ['equipo', 'comision', 'proyecto', 'repositorio', 'tablero', 'diseno', 'produccion', 'lider', 'tecnica (0-4)', 'gestion (0-2)', 'reflexion (0-0,5)', 'defensa (0-1)', 'product_owner'], clave: [0], numeros: [8, 9, 10, 11] },
+  Proyectos: { col: ['equipo', 'comision', 'proyecto', 'repositorio', 'tablero', 'diseno', 'produccion', 'lider', 'tecnica (0-4)', 'gestion (0-2)', 'reflexion (0-0,5)', 'defensa (0-1)', 'product_owner', 'resumen'], clave: [0], numeros: [8, 9, 10, 11] },
   Estudiantes: { col: ['estudiante', 'equipo', 'usuario_github', 'rol', 'apellido', 'nombre', 'dni', 'correo', 'revisar', 'comision'], clave: [0], numeros: [] },
   Semanal: { col: ['marca_temporal', 'semana', 'estudiante', 'que_complete', 'enlace_evidencia', 'tengo_bloqueo', 'detalle_bloqueo', 'uso_de_ia', 'proximo_paso'], clave: [1, 2], numeros: [0, 1] },
   GitHub: { col: ['semana', 'estudiante', 'commits', 'pr_aprobados', 'acceso', 'dias_con_commits', 'pr_abiertos', 'revisiones'], clave: [0, 1], numeros: [0, 2, 3, 5, 6, 7] },
@@ -12,6 +12,7 @@ export const HOJAS = {
   Entregas: { col: ['entrega', 'semana_limite'], clave: [0], numeros: [1] },
   Entregas_equipo: { col: ['equipo', 'entrega', 'enlace', 'semana', 'estado'], clave: [0, 1], numeros: [3] },
   Sprints: { col: ['equipo', 'sprint', 'objetivo', 'tareas_comprometidas', 'tareas_terminadas', 'enlace_incremento', 'aceptado_por_po', 'mejora_acordada', 'aplicaron_la_anterior'], clave: [0, 1], numeros: [1, 3, 4] },
+  Alertas: { col: ['semana', 'equipo', 'estudiante', 'informa', 'motivo', 'que_paso', 'estado', 'intervencion'], clave: [0, 1, 2], numeros: [0] },
   Decisiones: { col: ['estudiante', 'nota', 'fundamento', 'sugerida', 'datos_hasta_semana', 'fecha'], clave: [0], numeros: [1, 3, 4] },
 };
 export const LUNES = 'Lunes de la semana 1', UNIFICADA = 'Enlace a la planilla unificada de proyectos';
@@ -44,7 +45,7 @@ export function validar(o) {
   const d = vacio(), l = k => (Array.isArray(o[k]) ? o[k] : []);
   d.ejemplo = !!o.ejemplo;
   for (const k of Object.keys(PARAMETROS)) d.param[k] = k === 'lunes' ? (/^\d{4}-\d\d-\d\d$/.test(o.param?.lunes) ? o.param.lunes : '') : n(o.param?.[k]) ?? PARAMETROS[k];
-  d.proyectos = l('proyectos').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), comision: s(x.comision), proyecto: s(x.proyecto), repo: s(x.repo), tablero: s(x.tablero), diseno: s(x.diseno), produccion: s(x.produccion), lider: s(x.lider), tecnica: n(x.tecnica), gestion: n(x.gestion), reflexion: n(x.reflexion), defensa: n(x.defensa), po: s(x.po) }));
+  d.proyectos = l('proyectos').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), comision: s(x.comision), proyecto: s(x.proyecto), repo: s(x.repo), tablero: s(x.tablero), diseno: s(x.diseno), produccion: s(x.produccion), lider: s(x.lider), tecnica: n(x.tecnica), gestion: n(x.gestion), reflexion: n(x.reflexion), defensa: n(x.defensa), po: s(x.po), resumen: s(x.resumen) }));
   d.estudiantes = l('estudiantes').filter(x => s(x.est)).map(x => ({ est: s(x.est), equipo: s(x.equipo), usuario: s(x.usuario), rol: s(x.rol), apellido: s(x.apellido), nombre: s(x.nombre), dni: limpiarDni(x.dni), correo: s(x.correo), revisar: s(x.revisar), comision: s(x.comision) }));
   d.semanal = l('semanal').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), hice: s(x.hice), enlace: s(x.enlace), bloqueo: !!x.bloqueo, detalle: s(x.detalle), ia: s(x.ia), proximo: s(x.proximo) }));
   d.github = l('github').filter(x => s(x.est)).map(x => ({ semana: n(x.semana), est: s(x.est), commits: n(x.commits) ?? 0, pr: n(x.pr) ?? 0, acceso: !!x.acceso, dias: n(x.dias), abiertos: n(x.abiertos), revisiones: n(x.revisiones) }));
@@ -53,6 +54,7 @@ export function validar(o) {
   d.entregas = l('entregas').filter(x => s(x.entrega)).map(x => ({ entrega: s(x.entrega), semana: n(x.semana) ?? 99 }));
   d.presentadas = l('presentadas').filter(x => s(x.equipo) && s(x.entrega)).map(x => ({ equipo: s(x.equipo), entrega: s(x.entrega), enlace: s(x.enlace), semana: n(x.semana), estado: s(x.estado) }));
   d.sprints = l('sprints').filter(x => s(x.equipo)).map(x => ({ equipo: s(x.equipo), sprint: n(x.sprint), objetivo: s(x.objetivo), comprometidas: n(x.comprometidas), terminadas: n(x.terminadas), incremento: s(x.incremento), aceptado: !!x.aceptado, mejora: s(x.mejora), aplicada: !!x.aplicada }));
+  d.alertas = l('alertas').filter(x => s(x.est)).map(x => ({ semana: n(x.semana) ?? 0, equipo: s(x.equipo), est: s(x.est), informa: s(x.informa), motivo: s(x.motivo), detalle: s(x.detalle), estado: s(x.estado) || 'Pendiente', nota: s(x.nota) }));
   for (const [k, v] of Object.entries(o.decisiones || {})) if (v && n(v.nota) !== null) d.decisiones[k] = { nota: n(v.nota), fundamento: s(v.fundamento), sugerida: n(v.sugerida), corte: n(v.corte), fecha: s(v.fecha) };
   return d;
 }
@@ -65,7 +67,7 @@ export function desdeTablas(h) {
   const v = f('Parametros').map(r => r[1]), o = { ...vacio(), param: {} };
   ETIQUETAS.forEach(([k], i) => { o.param[k] = v[i]; });
   o.param.lunes = typeof v[2] === 'number' ? new Date(Date.UTC(1899, 11, 30) + v[2] * 864e5).toISOString().slice(0, 10) : s(v[2]).slice(0, 10);
-  o.proyectos = f('Proyectos').map(r => ({ equipo: r[0], comision: r[1], proyecto: r[2], repo: r[3], tablero: r[4], diseno: r[5], produccion: r[6], lider: r[7], tecnica: r[8], gestion: r[9], reflexion: r[10], defensa: r[11], po: r[12] }));
+  o.proyectos = f('Proyectos').map(r => ({ equipo: r[0], comision: r[1], proyecto: r[2], repo: r[3], tablero: r[4], diseno: r[5], produccion: r[6], lider: r[7], tecnica: r[8], gestion: r[9], reflexion: r[10], defensa: r[11], po: r[12], resumen: r[13] }));
   // Columnas optativas en Estudiantes: apellido, nombre, dni y correo
   const col = Object.fromEntries((h.Estudiantes[0] || []).map((t, i) => [s(t).toLowerCase(), i]));
   o.estudiantes = f('Estudiantes').map(r => ({ est: r[0], equipo: r[1], usuario: r[2], rol: r[3], apellido: r[col.apellido], nombre: r[col.nombre], dni: r[col.dni], correo: r[col.correo], revisar: r[col.revisar], comision: r[col.comision] }));
@@ -76,6 +78,7 @@ export function desdeTablas(h) {
   o.entregas = f('Entregas').map(r => ({ entrega: r[0], semana: r[1] }));
   o.presentadas = f('Entregas_equipo').map(r => ({ equipo: r[0], entrega: r[1], enlace: r[2], semana: r[3], estado: r[4] }));
   o.sprints = f('Sprints').map(r => ({ equipo: r[0], sprint: r[1], objetivo: r[2], comprometidas: r[3], terminadas: r[4], incremento: r[5], aceptado: si(r[6]), mejora: r[7], aplicada: si(r[8]) }));
+  o.alertas = f('Alertas').map(r => ({ semana: r[0], equipo: r[1], est: r[2], informa: r[3], motivo: r[4], detalle: r[5], estado: r[6], nota: r[7] }));
   o.decisiones = Object.fromEntries(f('Decisiones').map(r => [s(r[0]), { nota: r[1], fundamento: r[2], sugerida: r[3], corte: r[4], fecha: s(r[5]).slice(0, 10) }]));
   const d = validar(o);
   d.semanal = ultimas(d.semanal, ['semana', 'est']);
@@ -87,7 +90,7 @@ export function aTablas(d) {
   const b = v => (v ? 'Sí' : 'No');
   return {
     Parametros: ETIQUETAS.map(([k, t]) => [t, d.param[k]]),
-    Proyectos: d.proyectos.map(x => [x.equipo, x.comision, x.proyecto, x.repo, x.tablero, x.diseno, x.produccion, x.lider, x.tecnica ?? '', x.gestion ?? '', x.reflexion ?? '', x.defensa ?? '', x.po || '']),
+    Proyectos: d.proyectos.map(x => [x.equipo, x.comision, x.proyecto, x.repo, x.tablero, x.diseno, x.produccion, x.lider, x.tecnica ?? '', x.gestion ?? '', x.reflexion ?? '', x.defensa ?? '', x.po || '', x.resumen || '']),
     Estudiantes: d.estudiantes.map(x => [x.est, x.equipo, x.usuario, x.rol, x.apellido || '', x.nombre || '', x.dni || '', x.correo || '', x.revisar || '', x.comision || '']),
     Semanal: d.semanal.map(x => [null, x.semana, x.est, x.hice, x.enlace, b(x.bloqueo), x.detalle, x.ia, x.proximo]),
     GitHub: d.github.map(x => [x.semana, x.est, x.acceso ? x.commits : '', x.acceso ? x.pr : '', x.acceso ? 'si' : 'no', x.dias ?? '', x.abiertos ?? '', x.revisiones ?? '']),
@@ -96,6 +99,7 @@ export function aTablas(d) {
     Entregas: d.entregas.map(x => [x.entrega, x.semana]),
     Entregas_equipo: d.presentadas.map(x => [x.equipo, x.entrega, x.enlace, x.semana ?? '', x.estado]),
     Sprints: d.sprints.map(x => [x.equipo, x.sprint, x.objetivo, x.comprometidas ?? '', x.terminadas ?? '', x.incremento, b(x.aceptado), x.mejora, b(x.aplicada)]),
+    Alertas: d.alertas.map(x => [x.semana, x.equipo, x.est, x.informa, x.motivo, x.detalle, x.estado, x.nota]),
     Decisiones: Object.entries(d.decisiones).map(([k, x]) => [k, x.nota, x.fundamento, x.sugerida ?? '', x.corte ?? '', x.fecha]),
   };
 }
