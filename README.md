@@ -8,11 +8,13 @@ Funciona en el celular y en la computadora, se puede instalar y sirve sin conexi
 
 - **Semana:** semáforo por equipo y por estudiante, con el motivo.
 - **Equipo:** historia de cada integrante y nota grupal.
+- **Scrum:** roles, sprints, entregas y reparto de los aportes de cada equipo, con la lista de lo que falta.
+- **Informes, en la edición de Google:** un correo semanal para cada estudiante y un resumen para el docente.
 - **Estudiante:** informes, mensaje sugerido y nota individual paso a paso. Registra la decisión y su fundamento.
 - **Cierre:** todas las notas en una tabla, con descarga en CSV.
 - **GitHub:** cuenta commits sin fusiones ni bots, y PR integrados que aprobó otra persona.
 - **Archivos:** trae la planilla «Semáforos de proyectos» (`.xlsx`) y guarda respaldos.
-- **IA, optativa:** copia una ficha con códigos, sin nombres ni DNI, y un pedido listo para pegar en el asistente que uses. La aplicación no envía nada a ninguna IA.
+- **IA, optativa:** copia una ficha con códigos, sin nombres ni DNI, y un pedido listo para pegar en el asistente que uses. La versión web no envía nada a ninguna IA.
 
 ## Dos formas de usarla
 
@@ -32,7 +34,25 @@ Para copiar un archivo entero, abrilo en GitHub y usá el botón **Copy raw file
 
 **Planilla unificada.** Cada pestaña es una comisión y cada fila, un equipo. Se reconocen estas columnas: `Nro de equipo`, `Integrantes…`, `Mails`, `Nombre App`, `Link de repositorio…`, `Trello` o `tablero`, `Padlet` y `Link de producción…`. Volver a traerla suma lo nuevo y no borra ni pisa lo que cargaste. No pongas DNI ni notas en ella si la comparten los estudiantes.
 
-**Formularios.** El de «Tus datos» pide apellido, nombre, DNI y usuario de GitHub. Los otros tres son el informe semanal, la evaluación de liderazgo y la evaluación 360. Las listas muestran los nombres del curso a quien tenga el enlace.
+**Lista del curso.** Pegá en el panel, en Cargar, las columnas comisión, apellido, nombre, DNI y correo. Con ella se arman los formularios.
+
+**Formularios.** Las listas ya traen los nombres, y las ve quien tenga el enlace.
+
+| Formulario | Quién lo completa | Cuándo |
+|---|---|---|
+| Alta del equipo: nombre de la aplicación, integrantes, usuarios de GitHub, repositorio y tablero | Scrum Master | Una vez, y cuando algo cambie |
+| Entregas del equipo: enlaces | Scrum Master | En cada entrega |
+| Planilla del Scrum Master: cumplimiento del equipo, planificación y cierre de sprints | Scrum Master | Cada semana |
+| Avance semanal: qué hice, qué voy a hacer, qué me traba | Todos | Cada semana |
+| Evaluación 360 final | Todos | Al cierre |
+
+Una respuesta enviada antes del lunes a las 6 cuenta para la semana que terminó. Compartí los enlaces la primera vez; después, cada informe trae los que le tocan a cada persona, con su nombre o su equipo ya elegido.
+
+**Scrum.** Es obligatorio: Scrum Master y Product Owner distintos, Product Backlog, sprints de dos semanas con objetivo, incremento aceptado por el Product Owner y una mejora por retrospectiva. El porcentaje de cumplimiento no cambia ninguna nota por su cuenta.
+
+**Informes automáticos.** Cada lunes se leen los formularios y los repositorios, se controlan los enlaces y se redactan los informes. **Empiezan en modo de prueba:** solo el docente los ve, hasta que los active en el panel. Una cuenta personal de Google envía unos 100 correos por día; los que no entran salen al día siguiente. El curso tiene que saber que recibirá informes automáticos y qué datos usan.
+
+**Claude, optativo.** Con una clave de la API, Claude redacta el comentario de cada equipo y de cada persona. Recibe códigos, aportes y los textos del avance semanal, de los que se quitan nombres, DNI, correos y usuarios del curso. Un control descarta los textos que mencionan notas, a otra persona o un número que no está en los datos. Los controles reducen errores, no los eliminan. Sin clave, o si Claude no responde, el informe sale solo con los datos. El uso de la API se paga aparte: poné un límite de gasto.
 
 **En el celular.** En Apps Script, elegí **Implementar › Nueva implementación › Aplicación web**, con «Ejecutar como: yo» y «Quién tiene acceso: solo yo».
 
@@ -46,11 +66,11 @@ No hay que compilar nada ni instalar dependencias.
 
 ## Privacidad
 
-- En la versión web, los datos quedan solo en el dispositivo. En la de Google, quedan en tu planilla. No hay otro servidor ni estadísticas de uso.
+- En la versión web, los datos quedan solo en el dispositivo. En la de Google, quedan en tu planilla. No hay otro servidor ni estadísticas de uso. Si cargás una clave de Claude, los datos descriptos arriba van a esa API.
 - Cada estudiante se identifica con apellido, nombre y DNI. La aplicación le asigna además un código, que une los formularios, la planilla y las fichas para IA.
 - En la versión web los datos no están cifrados: usá un dispositivo propio, con clave, y seguí las normas de protección de datos de tu institución.
 - El respaldo y el archivo de notas incluyen nombres, DNI y notas. Guardalos en un lugar privado.
-- La clave de GitHub, si hace falta, se usa mientras la aplicación está abierta y no se guarda.
+- En la versión web, la clave de GitHub se usa mientras la aplicación está abierta y no se guarda. En la de Google, las claves quedan en las propiedades del script: las puede ver quien edite la planilla o el script.
 - **No subas respaldos ni planillas con datos reales a este repositorio.** El único archivo de datos incluido, `datos/ejemplo.json`, es ficticio: los nombres son inventados y los DNI van del 1 al 23.
 
 ## Cómo se calcula
@@ -79,12 +99,13 @@ Las metas, los umbrales y los pesos se cambian en **Ajustes**. Son valores de ej
 | Archivo | Contenido |
 |---|---|
 | `js/motor.js` | Reglas de cálculo |
+| `js/scrum.js` | Scrum, entregas, reparto y armado de informes |
 | `js/app.js` | Pantallas y acciones |
 | `js/tablas.js` | Pestañas, validación y conversión de datos |
 | `js/datos.js` | Guardado, importación y respaldos |
 | `js/unificada.js` | Lector de la planilla unificada |
 | `js/nube.js` | Conexión del panel con la planilla de Google |
-| `google/servidor.js` | Funciones que corren en Google |
+| `google/servidor.js`, `formularios.js`, `informes.js` | Funciones que corren en Google |
 | `js/xlsx.js` | Lector de planillas |
 | `js/github.js` | Consulta de repositorios |
 | `sw.js` | Uso sin conexión. **Subí `VERSION` al publicar cambios** |
