@@ -34,6 +34,8 @@ Para copiar un archivo entero, abrilo en GitHub y usá el botón **Copy raw file
 
 **Planilla unificada.** Cada pestaña es una comisión y cada fila, un equipo. Se reconocen estas columnas: `Nro de equipo`, `Integrantes…`, `Mails`, `Nombre App`, `Link de repositorio…`, `Trello` o `tablero`, `Padlet` y `Link de producción…`. Volver a traerla suma lo nuevo y no borra ni pisa lo que cargaste. No pongas DNI ni notas en ella si la comparten los estudiantes.
 
+**Más de una materia.** Usá una planilla por materia: cada una tiene su calendario, sus comisiones, sus formularios y sus entregas, y una misma persona puede estar en un equipo distinto en cada una. Con la primera instalada, elegí **Archivo › Hacer una copia** antes de cargar datos. En la copia hay que autorizar el script y volver a cargar las claves. El paso 1 del menú pregunta el nombre de la materia. Todas comparten el cupo diario de correos de tu cuenta.
+
 **Lista del curso.** Pegá en el panel, en Cargar, las columnas comisión, apellido, nombre, DNI y correo. Con ella se arman los formularios.
 
 **Formularios.** Las listas ya traen los nombres, y las ve quien tenga el enlace.
