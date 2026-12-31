@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { calcular, controlar, factor } from '../js/motor.js';
-import { validar, csv } from '../js/datos.js';
+import { validar, csv, leerPersona } from '../js/datos.js';
 
 const leer = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 const d = validar(leer('../datos/ejemplo.json'));
@@ -40,4 +40,12 @@ test('El ejemplo no tiene errores de carga y un curso vacío no falla', () => {
 test('Los datos ajenos se rechazan y el CSV no ejecuta fórmulas', () => {
   assert.throws(() => validar({ hola: 1 }));
   assert.ok(csv([['=1+1']]).includes("'=1+1"));
+});
+test('Las listas pegadas se leen con o sin código', () => {
+  const p = { apellido: 'Pérez Gil', nombre: 'Ana', dni: '12345678', usuario: 'ana' };
+  assert.deepEqual(leerPersona('Pérez Gil, Ana, 12.345.678, @ana'), { est: '', ...p });
+  assert.deepEqual(leerPersona('Pérez Gil\tAna\t12345678\tana'), { est: '', ...p });
+  assert.deepEqual(leerPersona('X9; Pérez Gil; Ana; 12345678; ana'), { est: 'X9', ...p });
+  assert.equal(leerPersona('A1, Pérez Gil, Ana', new Set(['A1'])).apellido, 'Pérez Gil');
+  assert.equal(leerPersona('  '), null);
 });
