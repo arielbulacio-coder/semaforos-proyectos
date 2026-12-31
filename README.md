@@ -55,6 +55,18 @@ Una respuesta enviada antes del lunes a las 6 cuenta para la semana que terminó
 
 **Entregables.** Equipo Scrum completo y repositorio de GitHub (semana 2), tablero Kanban (3), requerimientos y prototipos (5), modelo de datos (6), demo del primer parcial (8), pruebas realizadas (11), descarga o producción, registro de uso de IA, y video y presentación final (13). Se cambian en la pestaña `Entregas`: borrá una fila o modificá su semana. Después, actualizá los formularios.
 
+**Descuentos por incumplimientos.** En la edición de Google están activos. Se cambian o se apagan en **Ajustes**.
+
+| Incumplimiento | A quién | Descuento inicial |
+|---|---|---|
+| Avance semanal sin responder | Cada estudiante | 0,10 por semana. Se tolera uno |
+| Planilla del Scrum Master sin responder | Scrum Master | 0,10 por semana |
+| Evaluación 360 sin responder | Cada estudiante | 0,50 |
+| Entrega fuera de término | Equipo | 0,10 por semana, hasta 0,30 por entrega |
+| Entrega sin presentar o con un enlace que no abre | Equipo | 0,50 mientras falte |
+
+El tope es de 1,50 para el equipo y 1,50 para cada estudiante. El descuento del equipo se resta de la nota grupal; el individual, de la nota individual sugerida. El docente puede marcar un caso como justificado y entonces no descuenta. El motivo no se guarda. Los informes semanales avisan los incumplimientos, para que cada persona pueda responder a tiempo. Los valores son un punto de partida, sin validar: acordalos con el curso y publicalos antes de empezar. Los repositorios privados necesitan que el docente tenga acceso y una clave de GitHub que pueda leerlos; sin eso figuran como enlaces que no abren.
+
 **Pestaña `Unificada`.** Una fila por estudiante: apellido, nombre, DNI, mail, usuario de GitHub, comisión, equipo, nombre y resumen de la aplicación, rol y enlaces. Se arma sola: no la edites a mano.
 
 **Scrum.** Es obligatorio: Scrum Master y Product Owner distintos, Product Backlog, sprints de dos semanas con objetivo, incremento aceptado por el Product Owner y una mejora por retrospectiva. El porcentaje de cumplimiento no cambia ninguna nota por su cuenta.
