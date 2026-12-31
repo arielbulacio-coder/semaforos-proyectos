@@ -1,5 +1,5 @@
 // Al publicar cambios, subí el número de versión.
-const VERSION = 'semaforos-5';
+const VERSION = 'semaforos-6';
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/motor.js', 'js/datos.js', 'js/xlsx.js', 'js/github.js', 'js/textos.js', 'js/tablas.js', 'js/scrum.js', 'js/nube.js', 'datos/ejemplo.json', 'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png', 'iconos/icono-enmascarable.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' }))))));

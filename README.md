@@ -40,13 +40,20 @@ Para copiar un archivo entero, abrilo en GitHub y usá el botón **Copy raw file
 
 | Formulario | Quién lo completa | Cuándo |
 |---|---|---|
-| Alta del equipo: nombre de la aplicación, integrantes, usuarios de GitHub, repositorio y tablero | Scrum Master | Una vez, y cuando algo cambie |
+| Alta del equipo, de 4 a 6 integrantes: nombre y resumen de la aplicación, integrantes, usuarios de GitHub, repositorio y tablero Kanban | Scrum Master | Una vez, y cuando algo cambie |
 | Entregas del equipo: enlaces | Scrum Master | En cada entrega |
 | Planilla del Scrum Master: cumplimiento del equipo, planificación y cierre de sprints | Scrum Master | Cada semana |
+| Aviso al docente: alguien abandonó o no participa | Scrum Master o, si es quien falta, Product Owner | Cuando haga falta |
 | Avance semanal: qué hice, qué voy a hacer, qué me traba | Todos | Cada semana |
 | Evaluación 360 final | Todos | Al cierre |
 
 Una respuesta enviada antes del lunes a las 6 cuenta para la semana que terminó. Compartí los enlaces la primera vez; después, cada informe trae los que le tocan a cada persona, con su nombre o su equipo ya elegido.
+
+**Avisos por integrantes que no participan.** El aviso llega por correo en el momento y queda en el panel. No aparece en los informes de los estudiantes. El docente habla con la persona, anota qué hizo y elige un estado. Con «Baja confirmada», esa persona deja de contar en las metas del equipo y no recibe más informes, pero sus datos se conservan. Además, el resumen del lunes señala a quienes llevan dos semanas sin avance ni aportes.
+
+**Entregables.** Equipo Scrum completo y repositorio de GitHub (semana 2), tablero Kanban (3), requerimientos y prototipos (5), modelo de datos (6), demo del primer parcial (8), pruebas realizadas (11), descarga o producción, registro de uso de IA, y video y presentación final (13). Se cambian en la pestaña `Entregas`: borrá una fila o modificá su semana. Después, actualizá los formularios.
+
+**Pestaña `Unificada`.** Una fila por estudiante: apellido, nombre, DNI, mail, usuario de GitHub, comisión, equipo, nombre y resumen de la aplicación, rol y enlaces. Se arma sola: no la edites a mano.
 
 **Scrum.** Es obligatorio: Scrum Master y Product Owner distintos, Product Backlog, sprints de dos semanas con objetivo, incremento aceptado por el Product Owner y una mejora por retrospectiva. El porcentaje de cumplimiento no cambia ninguna nota por su cuenta.
 
